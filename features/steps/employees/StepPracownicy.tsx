@@ -92,6 +92,7 @@ export const StepPracownicy = ({ onImportClick }: Props) => {
         <EmployeeDetailPanel
           activeId={activeId}
           activeEmployee={activeEmployee}
+          config={config}
           onDeselect={deselectEmployee}
           onDuplicate={duplicateEmployee}
           onRemove={removeEmployee}

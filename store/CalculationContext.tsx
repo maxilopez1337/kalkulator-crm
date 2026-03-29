@@ -1,8 +1,18 @@
-import React, { createContext, useContext, useState, useMemo, useEffect, ReactNode } from 'react';
-import { GlobalneWyniki } from '../entities/calculation/model';
+import React, {
+  createContext,
+  useContext,
+  useState,
+  useMemo,
+  useEffect,
+  useRef,
+  ReactNode,
+} from 'react';
+import { GlobalneWyniki, WynikPracownika } from '../entities/calculation/model';
 import { useCompany } from './CompanyContext';
 import { useEmployees } from './EmployeeContext';
 import { obliczWariantStandard, obliczWariantPodzial } from '../features/tax-engine';
+
+const WORKER_THRESHOLD = 50;
 
 // Nowy interfejs dla stanu widoku porównania
 export interface ComparisonState {
@@ -13,6 +23,7 @@ export interface ComparisonState {
 
 interface CalculationContextType {
   wyniki: GlobalneWyniki | null;
+  isCalculating: boolean;
   prowizjaProc: number;
   setProwizjaProc: React.Dispatch<React.SetStateAction<number>>;
 
@@ -22,6 +33,34 @@ interface CalculationContextType {
 }
 
 const CalculationContext = createContext<CalculationContextType | undefined>(undefined);
+
+// Aggreguje per-pracownik wyniki w GlobalneWyniki (oddzielona, reużywalna)
+function buildWyniki(
+  szczegoly: WynikPracownika[],
+  prowizjaProc: number,
+  count: number
+): GlobalneWyniki {
+  const sumaKosztStandard = szczegoly.reduce((acc, w) => acc + w.standard.kosztPracodawcy, 0);
+  const sumaKosztPodzial = szczegoly.reduce((acc, w) => acc + w.podzial.kosztPracodawcy, 0);
+  const sumaBruttoSwiadczen = szczegoly.reduce((acc, w) => acc + w.podzial.swiadczenie.brutto, 0);
+  const oszczednoscBrutto = sumaKosztStandard - sumaKosztPodzial;
+  const prowizja = sumaBruttoSwiadczen * (prowizjaProc / 100);
+  const oszczednoscNetto = oszczednoscBrutto - prowizja;
+
+  return {
+    szczegoly,
+    podsumowanie: {
+      sumaKosztStandard,
+      sumaKosztPodzial,
+      sumaBruttoSwiadczen,
+      oszczednoscBrutto,
+      prowizja,
+      oszczednoscNetto,
+      oszczednoscRoczna: oszczednoscNetto * 12,
+      sredniaOszczednoscNaEtat: count > 0 ? oszczednoscNetto / count : 0,
+    },
+  };
+}
 
 export const CalculationProvider = ({ children }: { children?: ReactNode }) => {
   const { firma, config } = useCompany();
@@ -53,11 +92,10 @@ export const CalculationProvider = ({ children }: { children?: ReactNode }) => {
     });
   }, [config.prowizja.standard, config.prowizja.plus]);
 
-  // Główna logika obliczeniowa - automatycznie reaguje na zmiany w innych kontekstach
-  const wyniki = useMemo<GlobalneWyniki | null>(() => {
+  // Główna logika obliczeniowa — synchroniczna (zawsze dostępna natychmiast)
+  const syncWyniki = useMemo<GlobalneWyniki | null>(() => {
     if (pracownicy.length === 0) return null;
 
-    // Opcjonalnie: Tutaj można wpiąć WebWorkera dla dużej liczby pracowników
     const szczegoly = pracownicy.map((p) => {
       const standard = obliczWariantStandard(p, firma.stawkaWypadkowa, config);
       const podzial = obliczWariantPodzial(p, firma.stawkaWypadkowa, p.nettoZasadnicza, config);
@@ -69,31 +107,54 @@ export const CalculationProvider = ({ children }: { children?: ReactNode }) => {
       };
     });
 
-    const sumaKosztStandard = szczegoly.reduce((acc, w) => acc + w.standard.kosztPracodawcy, 0);
-    const sumaKosztPodzial = szczegoly.reduce((acc, w) => acc + w.podzial.kosztPracodawcy, 0);
-    const sumaBruttoSwiadczen = szczegoly.reduce((acc, w) => acc + w.podzial.swiadczenie.brutto, 0);
-    const oszczednoscBrutto = sumaKosztStandard - sumaKosztPodzial;
-    const prowizja = sumaBruttoSwiadczen * (prowizjaProc / 100);
-    const oszczednoscNetto = oszczednoscBrutto - prowizja;
+    return buildWyniki(szczegoly, prowizjaProc, pracownicy.length);
+  }, [pracownicy, firma, config, prowizjaProc]);
 
-    const podsumowanie = {
-      sumaKosztStandard,
-      sumaKosztPodzial,
-      sumaBruttoSwiadczen,
-      oszczednoscBrutto,
-      prowizja,
-      oszczednoscNetto,
-      oszczednoscRoczna: oszczednoscNetto * 12,
-      sredniaOszczednoscNaEtat: pracownicy.length > 0 ? oszczednoscNetto / pracownicy.length : 0,
+  // Asynchroniczna ścieżka (Web Worker) dla dużych zespołów (≥ WORKER_THRESHOLD)
+  const [asyncWyniki, setAsyncWyniki] = useState<GlobalneWyniki | null>(null);
+  const [isCalculating, setIsCalculating] = useState(false);
+  const workerRef = useRef<Worker | null>(null);
+
+  useEffect(() => {
+    if (pracownicy.length < WORKER_THRESHOLD) {
+      setAsyncWyniki(null);
+      setIsCalculating(false);
+      return;
+    }
+
+    setIsCalculating(true);
+
+    // Terminate any in-flight worker before spawning a new one
+    workerRef.current?.terminate();
+
+    const worker = new Worker(
+      new URL('../features/tax-engine/workers/calculationWorker', import.meta.url),
+      { type: 'module' }
+    );
+    workerRef.current = worker;
+
+    worker.onmessage = (e: MessageEvent<WynikPracownika[]>) => {
+      const szczegoly = e.data;
+      setAsyncWyniki(buildWyniki(szczegoly, prowizjaProc, szczegoly.length));
+      setIsCalculating(false);
     };
 
-    return { szczegoly, podsumowanie };
+    worker.postMessage({ pracownicy, stawkaWypadkowa: firma.stawkaWypadkowa, config });
+
+    return () => {
+      worker.terminate();
+      workerRef.current = null;
+    };
   }, [pracownicy, firma, config, prowizjaProc]);
+
+  // Wybierz wynik: async (worker) gdy dostępny, sync jako natychmiastowy fallback
+  const wyniki = pracownicy.length >= WORKER_THRESHOLD && asyncWyniki ? asyncWyniki : syncWyniki;
 
   return (
     <CalculationContext.Provider
       value={{
         wyniki,
+        isCalculating,
         prowizjaProc,
         setProwizjaProc,
         comparisonState,

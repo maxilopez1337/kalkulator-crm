@@ -2,6 +2,7 @@
 
 import { Firma } from '../entities/company/model';
 import { GlobalneWyniki } from '../entities/calculation/model';
+import { LOGO_OFERTA_B64 } from './offerPdfV3/pages/logoOfertaB64';
 
 interface ReportData {
   firma: Firma;
@@ -38,8 +39,16 @@ export const excelGenerator = {
     const Workbook = window.ExcelJS.Workbook;
     const workbook = new Workbook();
 
+    const logoBase64 = LOGO_OFERTA_B64.replace(/^data:image\/\w+;base64,/, '');
+    const logoId = workbook.addImage({ base64: logoBase64, extension: 'png' });
+
     // SHEET 1: Podsumowanie
-    const wsSummary = workbook.addWorksheet('Podsumowanie', { views: [{ showGridLines: false }] });
+    const wsSummary = workbook.addWorksheet('Podsumowanie', {
+      views: [{ showGridLines: false, state: 'frozen', ySplit: 9 }],
+    });
+    wsSummary.properties.tabColor = { argb: 'FF0F172A' };
+    wsSummary.getRow(1).height = 60;
+    wsSummary.addImage(logoId, { tl: { col: 1, row: 0 }, ext: { width: 160, height: 52 } });
 
     wsSummary.columns = [
       { key: 'A', width: 5 },
@@ -171,7 +180,10 @@ export const excelGenerator = {
     totalRow.getCell(5).font = { bold: true, size: 11, color: { argb: 'FF059669' } };
 
     // SHEET 2: Kalkulator Podwyżek
-    const wsDetails = workbook.addWorksheet('Kalkulator Podwyżek');
+    const wsDetails = workbook.addWorksheet('Kalkulator Podwyżek', {
+      views: [{ state: 'frozen', ySplit: 4 }],
+    });
+    wsDetails.properties.tabColor = { argb: 'FF1E40AF' };
     wsDetails.columns = [
       { key: 'lp', width: 6 },
       { key: 'name', width: 25 },
@@ -248,6 +260,20 @@ export const excelGenerator = {
       row.getCell(9).font = { bold: true };
       rowIdx++;
     });
+
+    for (const ws of [wsSummary, wsDetails]) {
+      ws.pageSetup.paperSize = 9;
+      ws.pageSetup.orientation = 'landscape';
+      ws.pageSetup.fitToPage = true;
+      ws.pageSetup.fitToWidth = 1;
+      ws.pageSetup.fitToHeight = 0;
+    }
+    const hf = {
+      oddHeader: '&L&"Calibri,Bold"&9Eliton Prime™ — Raport Menadżerski&R&9&D',
+      oddFooter: '&L&9&F&R&9Strona &P z &N',
+    };
+    wsSummary.headerFooter = hf;
+    wsDetails.headerFooter = hf;
 
     await saveWorkbook(workbook, `Raport_Menadzerski_${firma.nazwa || 'Firma'}`);
   },

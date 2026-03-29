@@ -7,7 +7,10 @@ import bodyParser from 'body-parser';
 const app = express();
 const PORT = 3002;
 
-app.use(cors());
+// Fix 4: CORS tylko z lokalnych originów deweloperskich
+app.use(cors({
+    origin: ['http://localhost:5173', 'http://127.0.0.1:5173'],
+}));
 app.use(bodyParser.json({ limit: '20mb' }));
 
 // Reuse a single browser instance for performance
@@ -17,13 +20,12 @@ async function getBrowser() {
         browserInstance = await puppeteer.launch({
             headless: 'new',
             args: [
+                // Fix 5: Usunięto --disable-web-security i --allow-running-insecure-content
                 '--no-sandbox',
                 '--disable-setuid-sandbox',
                 '--disable-dev-shm-usage',
                 '--font-render-hinting=none',
                 '--force-color-profile=srgb',
-                '--disable-web-security',            // allow cross-origin font loading
-                '--allow-running-insecure-content',
             ],
         });
         // Clear cached instance if browser disconnects unexpectedly
@@ -35,7 +37,7 @@ async function getBrowser() {
 app.post('/generate-pdf', async (req, res) => {
     const { html, filename } = req.body;
 
-    if (!html) {
+    if (!html || typeof html !== 'string') {
         return res.status(400).json({ error: 'Missing HTML content' });
     }
 
@@ -44,12 +46,26 @@ app.post('/generate-pdf', async (req, res) => {
         const browser = await getBrowser();
         page = await browser.newPage();
 
+        // Fix 1: Wyłącz JavaScript — PDF nie wymaga JS, eliminuje wektor SSRF
+        await page.setJavaScriptEnabled(false);
+
+        // Fix 2: Blokuj requesty sieciowe — zezwól tylko na zasoby inline (data:, blob:)
+        await page.setRequestInterception(true);
+        page.on('request', (req) => {
+            const url = req.url();
+            if (url.startsWith('data:') || url.startsWith('blob:')) {
+                req.continue();
+            } else {
+                req.abort('blockedbyclient');
+            }
+        });
+
         // Viewport matching A4 at 96 dpi so all mm-based layouts render correctly
         await page.setViewport({ width: 794, height: 1123, deviceScaleFactor: 2 });
 
-        // Load the HTML; wait until network is fully idle so Google Fonts load
+        // JS wyłączony — domcontentloaded wystarczy (nie czekamy na sieć)
         await page.setContent(html, {
-            waitUntil: 'networkidle0',
+            waitUntil: 'domcontentloaded',
             timeout: 45_000,
         });
 
@@ -85,7 +101,7 @@ app.post('/generate-pdf', async (req, res) => {
     }
 });
 
-app.listen(PORT, '0.0.0.0', () => {
-    console.log(`PDF Server running on http://0.0.0.0:${PORT}`);
-    console.log(`Accessible on LAN at http://<this-machine-ip>:${PORT}`);
+// Fix 3: Nasłuchuj tylko na localhost — nie wystawiaj portu na sieć LAN
+app.listen(PORT, '127.0.0.1', () => {
+    console.log(`PDF Server running on http://127.0.0.1:${PORT}`);
 });

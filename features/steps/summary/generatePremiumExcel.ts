@@ -1,6 +1,7 @@
 import { Firma } from '../../../entities/company/model';
 import { GlobalneWyniki } from '../../../entities/calculation/model';
 import { roundCurrency as round } from '../../../shared/utils/formatters';
+import { LOGO_OFERTA_B64 } from '../../../services/offerPdfV3/pages/logoOfertaB64';
 
 interface GeneratorOptions {
   firma: Firma;
@@ -16,6 +17,9 @@ export const generatePremiumExcel = async ({ firma, wyniki, prowizjaProc }: Gene
 
   const Workbook = window.ExcelJS.Workbook;
   const workbook = new Workbook();
+
+  const logoBase64 = LOGO_OFERTA_B64.replace(/^data:image\/\w+;base64,/, '');
+  const logoId = workbook.addImage({ base64: logoBase64, extension: 'png' });
 
   // --- PRZYGOTOWANIE DANYCH (OBLICZENIA STATYCZNE DLA NAGŁÓWKA) ---
   const totalStandardCost = wyniki.szczegoly.reduce((acc, w) => {
@@ -36,8 +40,11 @@ export const generatePremiumExcel = async ({ firma, wyniki, prowizjaProc }: Gene
   // ARKUSZ 1: PODSUMOWANIE (DASHBOARD)
   // ==========================================================================================
   const wsDash = workbook.addWorksheet('Podsumowanie', {
-    views: [{ showGridLines: false }], // Białe tło (brak siatki)
+    views: [{ showGridLines: false, state: 'frozen', ySplit: 9 }],
   });
+  wsDash.properties.tabColor = { argb: 'FF0F172A' };
+  wsDash.getRow(1).height = 60;
+  wsDash.addImage(logoId, { tl: { col: 1, row: 0 }, ext: { width: 160, height: 52 } });
 
   // Nagłówek Raportu (B2)
   wsDash.mergeCells('B2:F2');
@@ -272,7 +279,10 @@ export const generatePremiumExcel = async ({ firma, wyniki, prowizjaProc }: Gene
   // ==========================================================================================
   // ARKUSZ 2: KALKULATOR PODWYŻEK (INTERAKTYWNY)
   // ==========================================================================================
-  const wsSim = workbook.addWorksheet('Kalkulator Podwyżek');
+  const wsSim = workbook.addWorksheet('Kalkulator Podwyżek', {
+    views: [{ state: 'frozen', ySplit: 4 }],
+  });
+  wsSim.properties.tabColor = { argb: 'FF1E40AF' };
   const isPlusVariant = prowizjaProc === 26;
   const dataStartRow = 5;
   const dataEndRow = dataStartRow + wyniki.szczegoly.length - 1;
@@ -460,7 +470,7 @@ export const generatePremiumExcel = async ({ firma, wyniki, prowizjaProc }: Gene
     // Formatowanie walutowe
     for (let c = 3; c <= 13; c++) {
       // C do M
-      wsSim.getCell(r, c).numFmt = '#,##0.00';
+      wsSim.getCell(r, c).numFmt = '#,##0.00 "zł"';
       wsSim.getCell(r, c).border = { bottom: { style: 'thin', color: { argb: 'FFE2E8F0' } } };
     }
   });
@@ -480,7 +490,7 @@ export const generatePremiumExcel = async ({ firma, wyniki, prowizjaProc }: Gene
         formula: `SUM(${colLetter}${dataStartRow}:${colLetter}${dataEndRow})`,
       };
       wsSim.getCell(`${colLetter}${sumRow}`).font = { bold: true };
-      wsSim.getCell(`${colLetter}${sumRow}`).numFmt = '#,##0.00';
+      wsSim.getCell(`${colLetter}${sumRow}`).numFmt = '#,##0.00 "zł"';
       wsSim.getCell(`${colLetter}${sumRow}`).border = { top: { style: 'double' } };
       // Zachowanie koloru dla kolumny H (Oszczędność) - zielony tekst
       if (colLetter === 'H') {
@@ -594,6 +604,21 @@ export const generatePremiumExcel = async ({ firma, wyniki, prowizjaProc }: Gene
   wsSim.getCell('P11').font = { bold: true, color: { argb: 'FF1E40AF' }, size: 11 };
   wsSim.getColumn('O').width = 40;
   wsSim.getColumn('P').width = 20;
+
+  // --- USTAWIENIA DRUKU ---
+  for (const ws of [wsDash, wsSim]) {
+    ws.pageSetup.paperSize = 9;
+    ws.pageSetup.orientation = 'landscape';
+    ws.pageSetup.fitToPage = true;
+    ws.pageSetup.fitToWidth = 1;
+    ws.pageSetup.fitToHeight = 0;
+  }
+  const hf = {
+    oddHeader: '&L&"Calibri,Bold"&9Eliton Prime™ — Analiza Finansowa&R&9&D',
+    oddFooter: '&L&9&F&R&9Strona &P z &N',
+  };
+  wsDash.headerFooter = hf;
+  wsSim.headerFooter = hf;
 
   // --- ZAPIS PLIKU ---
   const buffer = await workbook.xlsx.writeBuffer();

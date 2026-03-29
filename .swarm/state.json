@@ -1,8 +1,9 @@
 {
-  "id": "swarm-1774712964593-6rw9ld",
-  "topology": "hierarchical",
+  "id": "swarm-1774810583128-o0pqs8",
+  "topology": "hierarchical-mesh",
   "maxAgents": 8,
   "strategy": "specialized",
-  "initializedAt": "2026-03-28T15:49:24.593Z",
+  "v3Mode": true,
+  "initializedAt": "2026-03-29T18:56:23.128Z",
   "status": "ready"
 }

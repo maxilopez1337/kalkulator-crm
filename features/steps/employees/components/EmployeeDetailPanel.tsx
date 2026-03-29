@@ -8,6 +8,7 @@ import { Input, Select } from '../../../../shared/ui/Input';
 import { formatPLN } from '../../../../shared/utils/formatters';
 import { pl } from '../../../../shared/i18n/pl';
 import { Pracownik } from '../../../../entities/employee/model';
+import { Config } from '../../../../entities/company/model';
 import { ConfirmOptions } from '../../../../store/ConfirmContext';
 
 // Controlled numeric input that doesn't reformat while user is typing
@@ -64,6 +65,7 @@ const SectionHeader = ({ label }: { label: string }) => (
 interface EmployeeDetailPanelProps {
   activeId: number | null;
   activeEmployee: Pracownik | null;
+  config: Config;
   onDeselect: () => void;
   onDuplicate: (id: number) => void;
   onRemove: (id: number) => void;
@@ -74,6 +76,7 @@ interface EmployeeDetailPanelProps {
 export const EmployeeDetailPanel = ({
   activeId,
   activeEmployee,
+  config,
   onDeselect,
   onDuplicate,
   onRemove,
@@ -284,6 +287,18 @@ export const EmployeeDetailPanel = ({
                 />
                 <span className="text-[13px] text-[#323130]">Ulga dla młodych (&lt;26)</span>
               </label>
+              {activeEmployee.ulgaMlodych &&
+                activeEmployee.nettoDocelowe * 12 > config.pit.ulgaMlodziLimitRoczny && (
+                  <div className="flex items-start gap-1.5 p-2 bg-amber-50 border border-amber-200 rounded-sm text-[10px] text-amber-800">
+                    <span className="font-bold flex-shrink-0">⚠</span>
+                    <span>
+                      Roczny dochód szacowany ({formatPLN(activeEmployee.nettoDocelowe * 12)})
+                      przekracza limit ulgi dla młodych (
+                      {formatPLN(config.pit.ulgaMlodziLimitRoczny)}). W miesiącu przekroczenia
+                      wyłącz ulgę ręcznie.
+                    </span>
+                  </div>
+                )}
               <label className="flex items-center gap-2.5 cursor-pointer select-none group/cb">
                 <div
                   className={`w-4 h-4 rounded-sm border flex items-center justify-center flex-shrink-0 transition-colors text-white ${!activeEmployee.skladkaFP ? 'bg-[#107c10] border-[#107c10]' : 'bg-white border-[#8a8886] group-hover/cb:border-[#107c10]'}`}

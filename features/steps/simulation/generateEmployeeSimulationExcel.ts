@@ -145,6 +145,16 @@ export const generateEmployeeSimulationExcel = async (
     const headerRow = ws.getRow(1);
     headerRow.font = { bold: true, color: { argb: 'FFFFFFFF' } };
     headerRow.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF001433' } };
+    ws.views = [{ state: 'frozen', ySplit: 1 }];
+    ws.pageSetup.paperSize = 9;
+    ws.pageSetup.orientation = 'landscape';
+    ws.pageSetup.fitToPage = true;
+    ws.pageSetup.fitToWidth = 1;
+    ws.pageSetup.fitToHeight = 0;
+    ws.headerFooter = {
+      oddHeader: `&L&"Calibri,Bold"&9Eliton Prime™ — ${pracownikName}&R&9&D`,
+      oddFooter: '&L&9&F&R&9Strona &P z &N',
+    };
   });
 
   const buffer = await workbook.xlsx.writeBuffer();

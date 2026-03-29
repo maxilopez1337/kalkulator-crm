@@ -1,107 +1,195 @@
 
-# THEMES KALKULATOR SP28 MVP SCRIPT DESCRIBE
+# Kalkulator Stratton — Opis Aplikacji (v3)
 
-## 1. Cel i Kontekst Systemu (System Purpose)
-Aplikacja to zaawansowany **Kalkulator Optymalizacji Wynagrodzeń (Client-Side SPA)** zbudowany w oparciu o **React 19** i **TypeScript**. Narzędzie służy do symulacji kosztów zatrudnienia w dwóch modelach:
-1.  **Model Standard (As-Is):** Tradycyjne zatrudnienie (UoP/UZ) z pełnym oskładkowaniem.
-2.  **Model Podział/Stratton (To-Be):** Model optymalizowany, dzielący wynagrodzenie na część zasadniczą (pieniężną, stanowiącą podstawę ZUS) oraz świadczenie niepieniężne (tokeny/benefity), które jest zwolnione z ZUS, ale opodatkowane PIT (zgodnie z art. 12 i 22 ustawy o PIT na rok 2025).
+## 1. Cel i Kontekst Systemu
 
-Aplikacja działa w trybie **offline-first**, wykorzystując `localStorage` jako bazę danych oraz biblioteki `ExcelJS` i `SheetJS` do zaawansowanego importu i eksportu danych.
+Aplikacja to zaawansowany **Kalkulator Optymalizacji Wynagrodzeń (Client-Side SPA)** zbudowany w oparciu o **React 19** i **TypeScript 5.8 (strict mode)**. Narzędzie służy do symulacji kosztów zatrudnienia w dwóch modelach:
 
-## 2. Stos Technologiczny (Tech Stack)
-*   **Core:** React 19, TypeScript, Vite.
-*   **Stylizacja:** Tailwind CSS (via CDN) + autorski system motywów w `common/theme.ts`.
-*   **Zarządzanie Stanem:** `useState` + `useMemo` (do kosztownych obliczeń podatkowych).
-*   **Przetwarzanie Danych:**
-    *   `ExcelJS`: Generowanie sformatowanych raportów .xlsx.
-    *   `XLSX` (SheetJS): Import danych z plików Excel/CSV z autodetekcją kolumn.
-*   **Wydajność:** Wykorzystanie mikro-komponentów (`NettoZasadniczaCell`) z lokalnym stanem do edycji tabelarycznej bez przerenderowywania całego drzewa aplikacji.
+1. **Model Standard (As-Is):** Tradycyjne zatrudnienie (UoP/UZ) z pełnym oskładkowaniem ZUS i PIT.
+2. **Model Eliton Prime™ PLUS (To-Be):** Model optymalizowany — wynagrodzenie podzielone na część zasadniczą (pieniężną, stanowiącą podstawę ZUS) oraz świadczenie niepieniężne zwolnione z ZUS (opodatkowane wyłącznie PIT na podstawie art. 12 i 22 ustawy o PIT, rok 2025).
 
-## 3. Architektura Danych (Data Models)
+Aplikacja działa w trybie **offline-first**, przechowując dane w `localStorage`. Eksport do plików `.xlsx` i `.pdf` odbywa się po stronie klienta.
 
-### A. Pracownik (`Pracownik`)
-Kluczowa entitja systemu. Zawiera:
-*   **Dane personalne:** Imię, Nazwisko, Data urodzenia (auto-obliczanie wieku), Płeć.
-*   **Parametry umowy:**
-    *   `typUmowy`: 'UOP' (Umowa o pracę) | 'UZ' (Umowa Zlecenie).
-    *   `trybSkladek`: Pełne, Student <26, Emeryt, Zbieg tytułów.
-    *   `kupTyp`: Standard (250zł), Podwyższone (300zł), 20% (UZ), 50% (Autorskie).
-    *   `pit2`: Kwota zmniejszająca podatek (300/150/100/0 zł).
-    *   `ulgaMlodych`: Boolean (automatycznie true dla wieku < 26 lat).
-    *   `skladkaFP`, `skladkaFGSP`: Flagi logiczne (automatycznie wyłączane dla kobiet 55+ i mężczyzn 60+).
-*   **Finanse:**
-    *   `nettoDocelowe`: Oczekiwana kwota "na rękę" (Input użytkownika).
-    *   `nettoZasadnicza`: Kwota bazowa do oskładkowania w modelu Podział (Input użytkownika, domyślnie Min. Krajowa).
-    *   `pitMode`: 'AUTO' | 'FLAT_0' | 'FLAT_12' | 'FLAT_32' (wymuszenie stawki zaliczki).
+---
 
-### B. Konfiguracja Globalna (`Config`)
-Obiekt zawierający parametry podatkowe na rok 2025:
-*   Progi podatkowe (120k zł), stawki PIT (12%/32%), Kwota wolna (30k zł).
-*   Stawki ZUS (Pracownik/Pracodawca).
-*   Limity (Ulga dla młodych: 85 528 zł).
-*   Płaca minimalna (4666 zł brutto / 3510.92 zł netto).
+## 2. Stos Technologiczny
 
-## 4. Logika Biznesowa (Calculation Engine)
+| Warstwa | Technologia |
+|---|---|
+| Framework | React 19, TypeScript 5.8 strict, Vite 6 |
+| Stylizacja | Tailwind CSS 4 (CDN), motyw w `shared/config/theme.ts` |
+| Stan | Context API (`CompanyContext`, `EmployeeContext`, `CalculationContext`, `ConfirmContext`) |
+| Obliczenia | Silnik podatkowy w `features/tax-engine`, Web Worker dla ≥50 pracowników |
+| Excel export | ExcelJS 4.3.0 (CDN, `window.ExcelJS`) |
+| Excel import | SheetJS/XLSX (CDN, autodetekcja kolumn) |
+| PDF export | Natywne `window.print()` + generatory stron w `services/offerPdfV3` i `services/ofertaZgrubna` |
+| Testy | Vitest (169 testów, `features/tax-engine/tests/`) |
 
-### Silnik Obliczeniowy (`calculations/taxEngine.ts`)
-1.  **Algorytm "Reverse Gross-Up":** Funkcja `znajdzBruttoDlaNetto` iteracyjnie szuka kwoty Brutto na podstawie zadanego Netto, uwzględniając specyfikę umowy (KUP procentowe vs kwotowe, progi podatkowe).
-2.  **Logika Wariantu Podział:**
-    *   `Zasadnicza Netto` = Wartość wprowadzona przez użytkownika (np. 3510.92 zł).
-    *   `Świadczenie Netto` = `Netto Docelowe` - `Zasadnicza Netto`.
-    *   **ZUS:** Naliczany TYLKO od brutto wyliczonego z `Zasadnicza Netto`.
-    *   **PIT:** Naliczany od sumy przychodów (`Brutto Zasadnicze` + `Świadczenie Brutto`).
-    *   **Mechanizm:** Świadczenie jest ubruttawiane tylko o podatek PIT (brak ZUS), co generuje oszczędność.
-    *   **Gross-up Świadczenia:** Iteracyjne wyliczenie kwoty brutto świadczenia tak, aby po potrąceniu zaliczki na PIT (liczonej wg krańcowej stopy podatkowej pracownika) pracownik otrzymał dokładnie `Świadczenie Netto`.
+---
 
-## 5. Przepływ Użytkownika (User Journey)
+## 3. Architektura
+
+Projekt stosuje **Domain-Driven Design** z hierarchią katalogów:
+
+```
+entities/          — modele danych (Pracownik, Firma, Config, Wyniki)
+features/          — logika dziedziny i widoki kroków
+  tax-engine/      — silnik obliczeń podatkowych + testy + Web Worker
+  steps/           — komponenty kroków aplikacji
+store/             — Context Providers (Company, Employee, Calculation, Confirm)
+shared/            — UI komponenty, ikony, i18n, utils, typy globalne
+services/          — generatory PDF i Excel
+hooks/             — hooki wielokrotnego użytku
+```
+
+### Konteksty stanu
+
+- **`CompanyContext`** — dane firmy (`Firma`) i globalna konfiguracja podatkowa (`Config`)
+- **`EmployeeContext`** — tablica `Pracownik[]`, CRUD, duplikacja, import
+- **`CalculationContext`** — wyniki obliczeń (`GlobalneWyniki`), prowizja, stan widoku porównania
+- **`ConfirmContext`** — globalny dialog potwierdzenia (danger/warning)
+
+---
+
+## 4. Model Danych
+
+### Pracownik (`entities/employee/model.ts`)
+
+| Pole | Typ | Opis |
+|---|---|---|
+| `typUmowy` | `'UOP' \| 'UZ'` | Rodzaj umowy |
+| `trybSkladek` | `'PELNE' \| 'BEZ_CHOROBOWEJ' \| 'STUDENT_UZ' \| 'INNY_TYTUL' \| 'EMERYT_RENCISTA'` | Tryb ZUS |
+| `kupTyp` | `'STANDARD' \| 'PODWYZSZONE' \| 'PROC_20' \| 'PROC_50'` | Koszty uzyskania przychodu |
+| `pit2` | `string` (`"300"/"150"/"100"/"0"`) | Kwota zmniejszająca zaliczkę PIT |
+| `pitMode` | `'AUTO' \| 'FLAT_12' \| 'FLAT_32' \| 'FLAT_0'` | Tryb zaliczki PIT |
+| `ulgaMlodych` | `boolean` | Ulga dla młodych (<26 lat) |
+| `skladkaFP` | `boolean` | Składka FP/FGŚP (auto-wyłączana wg wieku/płci) |
+| `nettoDocelowe` | `number` | Oczekiwane wynagrodzenie "na rękę" |
+| `nettoZasadnicza` | `number` | Baza do ZUS w modelu Podział (domyślnie min. krajowa) |
+
+### Konfiguracja globalna (`entities/company/model.ts`)
+
+Parametry podatkowe 2025: progi PIT (12%/32%, limit 120 000 zł), kwota wolna (30 000 zł), stawki ZUS (pracownik/pracodawca), limit ulgi dla młodych (85 528 zł), płaca minimalna (4 666 zł brutto). Konfiguracja zawiera datę ważności — aplikacja wyświetla **baner ostrzegawczy** gdy data zbliża się lub minęła.
+
+---
+
+## 5. Silnik Obliczeniowy (`features/tax-engine/`)
+
+### Algorytmy
+
+- **`obliczWariantStandard(pracownik, stawkaWypadkowa, config)`** — pełne obliczenie brutto, ZUS, PIT, kosztu pracodawcy dla modelu standardowego
+- **`obliczWariantPodzial(pracownik, stawkaWypadkowa, nettoZasadnicza, config)`** — obliczenie z podziałem na zasadniczą + świadczenie niepieniężne
+- **`obliczNettoZBrutto(brutto, params, config)`** — konwersja brutto → netto z uwzględnieniem KUP, PIT, ZUS
+- **`znajdzBruttoDlaNetto(netto, params, config)`** — iteracyjny "reverse gross-up" (bisekcja) dla zadanego netto
+
+### Mechanizm Podziału
+
+```
+Zasadnicza Netto  = nettoZasadnicza (input)
+Świadczenie Netto = nettoDocelowe - Zasadnicza Netto
+ZUS               = naliczany TYLKO od brutto zasadniczej
+PIT               = naliczany od (brutto zasadnicze + brutto świadczenia)
+Świadczenie Brutto = gross-up iteracyjny (tylko PIT, brak ZUS)
+```
+
+Oszczędność = różnica kosztu pracodawcy między modelem Standard a Podział, pomniejszona o prowizję.
+
+### Web Worker (`features/tax-engine/workers/calculationWorker.ts`)
+
+Dla zespołów ≥ 50 pracowników obliczenia są przenoszone do dedykowanego wątku. `CalculationContext` utrzymuje synchroniczne wyniki (przez `useMemo`) jako natychmiastowy fallback, a wyniki workerowe (`useState`) zastępują je gdy gotowe. In-flight worker jest terminowany przy każdej zmianie wejść.
+
+---
+
+## 6. Przepływ Użytkownika
 
 ### Krok 1: Firma (`StepFirma`)
-*   Walidacja NIP (suma kontrolna, formatowanie XXX-XXX-XX-XX).
-*   Mock-up pobierania danych z GUS (automatyczne uzupełnianie danych dla znanych NIP-ów).
+Walidacja NIP z sumą kontrolną. Konfiguracja stawki wypadkowej ZUS. Mock-up lookupów GUS.
 
 ### Krok 2: Pracownicy (`StepPracownicy`)
-*   CRUD (Dodaj, Usuń, Duplikuj).
-*   Import z Excela (Parser heurystyczny - rozpoznaje kolumny po nagłówkach).
-*   Dashboard statystyk (Liczba pracowników, podział umów, średnie netto).
+- Dwupanelowy layout: lista (z wyszukiwaniem, multi-select, bulk-delete) + panel szczegółów
+- CRUD: dodaj, duplikuj, usuń, edytuj inline
+- Import z Excela: heurystyczny parser nagłówków (SheetJS)
+- Ostrzeżenie przy ulga dla młodych gdy roczny szacunek przekracza limit 85 528 zł
 
 ### Krok 3: Wynik Standard (`StepWynikStandard`)
-*   Tabela szczegółowa wyliczeń "Standard".
-*   **Kluczowa Funkcjonalność: Konfiguracja Podziału (Bulk Edit):**
-    *   Dedykowana kolumna "Kwota do ZUS" z mikro-komponentem `NettoZasadniczaCell`.
-    *   **Optymalizacja:** Edycja inputa nie powoduje re-renderu całej tabeli (użycie lokalnego stanu + `onBlur`).
-    *   **Live Feedback:** Pod inputem wyświetla się "na żywo" prognozowana oszczędność (np. na zielono "Oszcz: +1200 zł").
-    *   Panel masowej zmiany: Przyciski "Ustaw Min. Krajową", "Ustaw Min. UZ" (aktualizują tylko widoczne wiersze).
+- Szczegółowa tabela wyliczeń dla modelu as-is
+- Kolumna "Kwota do ZUS" (`NettoZasadniczaCell`) z lokalnym stanem (edycja bez re-renderu całej tabeli)
+- Live preview oszczędności przy edycji kwoty zasadniczej
+- Bulk-set: Ustaw Min. Krajową / Min. UZ dla wszystkich widocznych wierszy
 
 ### Krok 4: Wynik Podział (`StepWynikPodzial`)
-*   Szczegółowa tabela mechaniki podziału.
-*   Sekcje collapsible: "Objaśnienie kolumn", "Obliczanie składek", "Ustawienia indywidualne".
-*   Wizualizacja przepływu pieniądza (Netto -> Brutto -> Koszt).
+- Tabela mechaniki podziału z sekcjami collapsible
+- Wizualizacja przepływu pieniądza (Netto → Brutto → Koszt pracodawcy)
+- Panel ustawień indywidualnych per pracownik
 
 ### Krok 5: Porównanie (`StepPorownanie`)
-*   Zestawienie kosztów Standard vs Podział.
-*   Konfiguracja prowizji (Suwak/Input: Standard 28% / Plus 25%).
-*   Wyliczenie ROI i oszczędności netto dla firmy.
+- Zestawienie kosztów Standard vs Eliton Prime™ PLUS
+- Dwie karty modeli (Standard ~24% / PLUS 26%) z przełącznikiem aktywnej karty
+- Stan karty i stawek prowizji trwale przechowywany w `CalculationContext`
+- Wyliczenie ROI, oszczędności miesięcznej i rocznej
 
 ### Krok 6: Podsumowanie (`StepPodsumowanie`)
-*   Manager Dashboard: Kafelki z kluczowymi KPI (Miesięczna oszczędność, % redukcji kosztów).
-*   Wykresy paskowe CSS (struktura kosztów).
-*   **Baza Ofert:** Zapisywanie kalkulacji do `localStorage`.
-*   Generowanie PDF (Oferta handlowa) i Excel (Zestawienie zbiorcze).
+- Manager Dashboard: KPI tiles, wykresy pasków CSS
+- Baza zapisanych kalkulacji w `localStorage`
+- Eksport Excel: Analiza Finansowa (`generatePremiumExcel`), Raport Menadżerski (`excelGenerator`), Pełna Historia (`generateFullHistoryExcel`)
+- Eksport PDF: oferta handlowa wielostronicowa
 
-## 6. Wytyczne UI/UX (Themes)
-*   **Kolorystyka:**
-    *   Primary: Granat (`#0f172a` - Slate 900).
-    *   Accent/Success: Szmaragdowy (`#10b981` - Emerald 500) - używany do oznaczania oszczędności i zysków.
-    *   Secondary: Błękit (`#3b82f6` - Blue 500).
-    *   Background: Jasne szarości (`#f8fafc`).
-*   **Komponenty:**
-    *   Karty z cieniem (`box-shadow`), zaokrąglenia (`border-radius: 12px`).
-    *   Tabele z "sticky header" i podświetlaniem wierszy.
-    *   Responsywność (obsługa mobile poprzez `overflow-x: auto` dla tabel).
+### Szybka Symulacja (`StepSzybkaSymulacja`)
+- Kalkulator jednego pracownika z pełnym podglądem wyliczeń
+- Eksport indywidualnego raportu Excel (`generateEmployeeSimulationExcel`)
 
-## 7. Wymagania Funkcjonalne dla Dewelopera (Developer Instructions)
-Podczas modyfikacji kodu należy przestrzegać:
-1.  **Optymalizacja Tabel:** Przy dużej liczbie wierszy (50-100) inputy w tabelach muszą działać w trybie `uncontrolled` lub z lokalnym stanem (`onBlur`), aby uniknąć lagów przy pisaniu.
-2.  **Matematyka:** Wszystkie operacje na walutach muszą być precyzyjne (zaokrąglenia groszowe). Obliczenia podatkowe (PIT) zawsze zaokrąglane do pełnych złotych (`Math.round`).
-3.  **Spójność Stanu:** Główna tablica `pracownicy` w `App.tsx` jest "Single Source of Truth". Zmiana w jednym kroku musi być widoczna we wszystkich innych.
-4.  **Typowanie:** Ścisłe typowanie TypeScript (`interface Pracownik`, `interface Wynik`).
+---
+
+## 7. Generatory Excel (`services/`, `features/steps/summary/`, `features/steps/simulation/`)
+
+Wszystkie raporty używają **ExcelJS 4.3.0 via CDN** z jednolitym standardem wizualnym:
+
+| Cecha | Standard |
+|---|---|
+| Logo | Eliton Prime™ w wierszu 1 (160×52 px, wysokość wiersza 60) |
+| Zamrożenie | Freeze pane na wierszu nagłówkowym/KPI |
+| Kolory zakładek | Granat `#0F172A` (Podsumowanie), Niebieski `#1E40AF` (Kalkulator) |
+| Druk | A4 landscape, fitToPage, fitToWidth:1 |
+| Nagłówek/stopka | Eliton Prime™ + data / nazwa pliku + numer strony |
+| Waluta | `#,##0.00 "zł"` wszędzie (spójne) |
+
+### Pliki generatorów
+
+| Plik | Opis | Odbiorcy |
+|---|---|---|
+| `generatePremiumExcel.ts` | Analiza Finansowa Podwyżek (2 arkusze: Dashboard KPI + Kalkulator Podwyżek interaktywny) | Klient |
+| `excelGenerator.ts` → `generateManagementReport` | Raport Menadżerski (2 arkusze) | Właściciel firmy |
+| `generateFullHistoryExcel.ts` | Pełna Historia Kalkulacji (5 arkuszy: pracownicy, standard, podział, porównanie, podsumowanie) | Księgowy / wewnętrzny |
+| `generateEmployeeSimulationExcel.ts` | Raport Indywidualny Pracownika (5 arkuszy) | Pracownik / HR |
+| `excelGenerator.ts` → `generateImportTemplate` | Szablon importu z walidacją dropdown | Wewnętrzny |
+
+---
+
+## 8. Generatory PDF (`services/`)
+
+| Katalog | Opis |
+|---|---|
+| `services/offerPdfV3/` | Oferta handlowa v3 — wielostronicowy dokument z logo i tabelami |
+| `services/ofertaZgrubna/pages5/` | Oferta zgrubna 5-stronicowa (Cover, Mechanizm, KosztZaniechania, Wiarygodność, Warianty, KolejneKroki) |
+| `services/offerLegalizacjaPremii/` | Oferta legalizacji premii |
+
+---
+
+## 9. Wytyczne UI/UX
+
+- **Motyw Microsoft D365** — jasne tło `#faf9f8`, linie `#edebe9`, akcent `#0078d4`
+- **Kolorystyka funkcjonalna:** Granat `#0F172A` (nagłówki), Zielony `#059669` (zysk/oszczędność), Bursztynowy `#D97706` (ostrzeżenie), Czerwony `#ef4444` (strata/danger)
+- **Animacje:** `animate-in fade-in` z konfigurowalnymi timingami w `shared/config/theme.ts`
+- **Responsywność:** Kolumny zwijane na mobile, overflow-x dla tabel, ChevronLeft back-button w panelu pracownika
+- **Dostępność:** Confirm dialog z wariantami `danger`/`warning`, komunikaty walidacyjne inline
+
+---
+
+## 10. Reguły Deweloperskie
+
+1. **Optymalizacja tabel:** Inputy w tabelach używają lokalnego stanu + `onBlur` — nie powodują re-renderu całej listy (patrz `NettoZasadniczaCell`, `NettoInput` w `EmployeeDetailPanel`)
+2. **Matematyka walutowa:** Wszystkie obliczenia przez `roundCurrency` (2 miejsca dziesiętne). Zaliczki PIT zawsze `Math.round` do pełnych złotych
+3. **Single Source of Truth:** Tablica `pracownicy` w `EmployeeContext`. Zmiana w jednym kroku propaguje do wszystkich
+4. **TypeScript strict:** Brak `any` poza `window.ExcelJS` (typed w `shared/types/global.d.ts`). Wszystkie publiczne API z interfejsami
+5. **Testy:** Vitest — uruchamiaj `npm test` po każdej zmianie logiki podatkowej. 169 testów pokrywa gross-up, KUP (w tym UZ PROC_20/PROC_50), ZUS (wszystkie tryby), wariant Podział
+6. **ExcelJS:** Mutuj właściwości obiektu (`ws.properties.tabColor`, `ws.pageSetup.paperSize = 9`) — nigdy nie zastępuj całych obiektów (`ws.properties = {...}` powoduje błędy XML w Excelu)
