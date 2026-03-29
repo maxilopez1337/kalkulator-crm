@@ -67,7 +67,7 @@ interface EmployeeDetailPanelProps {
   onDeselect: () => void;
   onDuplicate: (id: number) => void;
   onRemove: (id: number) => void;
-  onUpdate: (id: number, field: keyof Pracownik, value: unknown) => void;
+  onUpdate: (id: number, field: keyof Pracownik, value: Pracownik[keyof Pracownik]) => void;
   onConfirm: (message: string, options?: ConfirmOptions) => Promise<boolean>;
 }
 

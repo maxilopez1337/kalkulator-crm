@@ -37,20 +37,20 @@ interface ExcelCell {
   numFmt?: string;
 }
 
-interface ExportConfig {
+interface ExportConfig<T = unknown> {
   fileName: string;
   sheetName: string;
   columns: ColumnDef[];
   headerGroups?: HeaderGroup[]; // Nowe pole do definicji grup
-  data: unknown[];
-  dataMapper: (item: unknown, index: number) => Record<string, unknown>;
+  data: T[];
+  dataMapper: (item: T, index: number) => Record<string, unknown>;
   totalData?: Record<string, unknown>;
   styles?: StyleCallbacks;
 }
 
 export const useExcelExport = () => {
   const exportToExcel = useCallback(
-    async ({
+    async <T>({
       fileName,
       sheetName,
       columns,
@@ -59,7 +59,7 @@ export const useExcelExport = () => {
       dataMapper,
       totalData,
       styles,
-    }: ExportConfig) => {
+    }: ExportConfig<T>) => {
       if (!window.ExcelJS) {
         console.error('ExcelJS not loaded');
         alert('Błąd: Biblioteka ExcelJS nie została załadowana.');
@@ -159,7 +159,7 @@ export const useExcelExport = () => {
       }
     },
     []
-  );
+  ) as <T>(config: ExportConfig<T>) => Promise<void>;
 
   return { exportToExcel };
 };

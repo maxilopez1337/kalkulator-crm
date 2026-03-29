@@ -77,7 +77,7 @@ export const useEmployeeActions = () => {
 
             // Ulga dla młodych (< 26 lat)
             if (field === 'dataUrodzenia') {
-              const wiek = obliczWiek(dataUr);
+              const wiek = obliczWiek(dataUr as string);
               const isMlody = wiek < config.pit.ulgaMlodziMaxWiek;
 
               updated.ulgaMlodych = isMlody;
@@ -92,7 +92,7 @@ export const useEmployeeActions = () => {
 
             // Zwolnienie z FP i FGŚP (wiek + płeć) - tylko jeśli tryb składek to przewiduje
             if (updated.trybSkladek === 'PELNE' || updated.trybSkladek === 'BEZ_CHOROBOWEJ') {
-              const isExempt = czyZwolnionyZFpFgsp(dataUr, plec, config);
+              const isExempt = czyZwolnionyZFpFgsp(dataUr as string, plec as string, config);
               updated.skladkaFP = !isExempt;
               updated.skladkaFGSP = !isExempt;
             }

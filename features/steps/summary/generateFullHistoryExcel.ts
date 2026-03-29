@@ -801,7 +801,7 @@ export const generateFullHistoryExcel = async ({
   wsCompare.getCell('A1').value = 'Dane wejsciowe';
   wsCompare.mergeCells('A1:C1');
 
-  wsCompare.getRow(2).eachCell((c) => {
+  wsCompare.getRow(2).eachCell((c: ExcelCell) => {
     c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF475569' } };
     c.font = { color: { argb: 'FFFFFFFF' }, bold: true };
     c.alignment = { wrapText: true, vertical: 'middle', horizontal: 'center' };
@@ -1117,7 +1117,7 @@ export const generateFullHistoryExcel = async ({
       zusSumaCalkowita: dZusSumaCalkowita,
     });
 
-    diffRow.eachCell((c) => {
+    diffRow.eachCell((c: ExcelCell) => {
       c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF00008B' } };
       c.font = { color: { argb: 'FFFFFFFF' }, bold: true };
     });
@@ -1131,7 +1131,7 @@ export const generateFullHistoryExcel = async ({
   sum3.getCell(22).value = '';
 
   [sum1, sum2, sum3].forEach((r) => {
-    r.eachCell((c, _colNumber) => {
+    r.eachCell((c: ExcelCell, _colNumber: number) => {
       if (r === sum3) {
         c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF00008B' } };
         c.font = { color: { argb: 'FFFFFFFF' }, bold: true };
@@ -1304,7 +1304,7 @@ export const generateFullHistoryExcel = async ({
   // ============================================================================
   // DOPASOWANIE SZEROKOŚCI KOLUMN I ZWIJANIA TEKSTU
   // ============================================================================
-  workbook.worksheets.forEach((worksheet) => {
+  workbook.worksheets.forEach((worksheet: ExcelWorksheet) => {
     worksheet.columns.forEach((column: ExcelColumn) => {
       let maxLength = 0;
       column.eachCell({ includeEmpty: true }, (cell: ExcelCell) => {
