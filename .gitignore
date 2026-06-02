@@ -24,3 +24,34 @@ dist-ssr
 *.sw?
 
 .vercel
+
+# Environment variables (secrets)
+.env
+.env.local
+.env.*.local
+
+# Generated PDF output
+output/*.pdf
+output/*.PDF
+
+# Generated test/build output
+playwright-report/
+test-results/
+htmldocs/
+
+# Agent and automation runtime directories
+agents/
+!backend/src/agents/
+data/
+.claude/
+.claude-flow/
+.sixth/
+.swarm/
+
+# Garbage files from failed shell executions
+0
+0)
+[]
+a
+r.status
+maxLength)
