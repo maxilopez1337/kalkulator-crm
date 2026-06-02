@@ -27,6 +27,7 @@ interface ExcelColumn {
 }
 
 interface ExcelWorksheet {
+  name: string;
   columns: ExcelColumn[];
   getRow: (row: number) => ExcelRow;
   addRow: (values: unknown) => ExcelRow;
@@ -38,6 +39,7 @@ interface GeneratorOptions {
   wyniki: GlobalneWyniki;
   prowizjaProc: number;
   activeModel: 'STANDARD' | 'PRIME';
+  isLegalizacja?: boolean;
 }
 
 export const generateFullHistoryExcel = async ({
@@ -46,6 +48,7 @@ export const generateFullHistoryExcel = async ({
   wyniki,
   prowizjaProc,
   activeModel,
+  isLegalizacja = false,
 }: GeneratorOptions) => {
   if (!window.ExcelJS) {
     alert('Biblioteka ExcelJS nie została załadowana.');
@@ -56,8 +59,8 @@ export const generateFullHistoryExcel = async ({
   const workbook = new Workbook();
 
   const styles = {
-    headerFill: { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } },
-    headerFont: { bold: true, size: 10, color: { argb: 'FF0F172A' } },
+    headerFill: { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E40AF' } },
+    headerFont: { bold: true, size: 10, color: { argb: 'FFFFFFFF' } },
     strattonFill: { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFFFF' } },
     standardFill: { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } },
     diffFill: { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E1B4B' } },
@@ -65,33 +68,33 @@ export const generateFullHistoryExcel = async ({
     currency: '#,##0.00 "zł"',
     currencyPlain: '#,##0.00',
     center: { vertical: 'middle', horizontal: 'center' },
-    sumsRowFill: { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFCBD5E1' } }, // szare tło dla sumy
-    sumsRowFont: { bold: true, color: { argb: 'FF0F172A' } },
+    sumsRowFill: { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E3A8A' } },
+    sumsRowFont: { bold: true, color: { argb: 'FFFFFFFF' } },
   };
 
   const catColors = {
     arkusz1: {
-      fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E3A8A' } },
+      fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E40AF' } },
       font: { bold: true, size: 10, color: { argb: 'FFFFFFFF' } },
     },
     input: {
-      fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } },
-      font: { bold: true, size: 10, color: { argb: 'FF0F172A' } },
+      fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E40AF' } },
+      font: { bold: true, size: 10, color: { argb: 'FFFFFFFF' } },
     },
     zusPrac: {
-      fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDBEAFE' } },
-      font: { bold: true, size: 10, color: { argb: 'FF0F172A' } },
+      fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E40AF' } },
+      font: { bold: true, size: 10, color: { argb: 'FFFFFFFF' } },
     },
     pit: {
-      fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEF9C3' } },
-      font: { bold: true, size: 10, color: { argb: 'FF0F172A' } },
+      fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E40AF' } },
+      font: { bold: true, size: 10, color: { argb: 'FFFFFFFF' } },
     },
     zusPracod: {
-      fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDCFCE7' } },
-      font: { bold: true, size: 10, color: { argb: 'FF0F172A' } },
+      fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E40AF' } },
+      font: { bold: true, size: 10, color: { argb: 'FFFFFFFF' } },
     },
     podsumowanie: {
-      fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E3A8A' } },
+      fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E40AF' } },
       font: { bold: true, size: 11, color: { argb: 'FFFFFFFF' } },
     },
   };
@@ -161,6 +164,39 @@ export const generateFullHistoryExcel = async ({
     });
   };
 
+  const applyGroupedHeaders = (
+    ws: ExcelWorksheet,
+    groups: Array<{ label: string; from: number; to: number; darkArgb: string; lightArgb: string; dataArgb: string }>
+  ) => {
+    const totalCols = groups[groups.length - 1].to;
+    // Step 1: Style existing column-header row (row 1) with lightArgb per group
+    const colHdrRow = ws.getRow(1);
+    colHdrRow.height = 40;
+    for (let colNum = 1; colNum <= totalCols; colNum++) {
+      const cell = colHdrRow.getCell(colNum);
+      const group = groups.find(g => colNum >= g.from && colNum <= g.to);
+      const argb = group ? group.lightArgb : 'FF475569';
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb } };
+      cell.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 9 };
+      cell.alignment = { wrapText: true, vertical: 'middle', horizontal: 'center' };
+    }
+    // Step 2: Insert blank row at top (column-header row becomes row 2)
+    (ws as any).spliceRows(1, 0, []);
+    // Step 3: Populate category row (row 1) with group labels and merges
+    const catRow = ws.getRow(1);
+    catRow.height = 22;
+    for (const g of groups) {
+      const cell = catRow.getCell(g.from);
+      cell.value = g.label;
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: g.darkArgb } };
+      cell.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 9 };
+      cell.alignment = { vertical: 'middle', horizontal: 'center' };
+      if (g.from < g.to) {
+        (ws as any).mergeCells(1, g.from, 1, g.to);
+      }
+    }
+  };
+
   const calculateAge = (dateString: string) => {
     if (!dateString) return '';
     const birthDate = new Date(dateString);
@@ -177,7 +213,7 @@ export const generateFullHistoryExcel = async ({
   // ============================================================================
   // ARKUSZ 1: DANE WEJŚCIOWE PRACOWNIKÓW
   // ============================================================================
-  const wsPracownicy = workbook.addWorksheet('1. Pracownicy (Krok 2)');
+  const wsPracownicy = workbook.addWorksheet('1. Dane Pracowników');
   wsPracownicy.columns = [
     { header: 'ID Pracownika', key: 'id', width: 25 },
     { header: 'Data urodzenia', key: 'dataUrodzenia', width: 15 },
@@ -202,8 +238,8 @@ export const generateFullHistoryExcel = async ({
 
   applySegmentedHeaders(wsPracownicy, 'arkusz1');
 
-  pracownicy.forEach((p) => {
-    wsPracownicy.addRow({
+  pracownicy.forEach((p, idx) => {
+    const row = wsPracownicy.addRow({
       id: p.imie ? `${p.imie} ${p.nazwisko}` : `Pracownik ${p.id}`,
       dataUrodzenia: p.dataUrodzenia || '',
       wiek: calculateAge(p.dataUrodzenia),
@@ -218,12 +254,17 @@ export const generateFullHistoryExcel = async ({
           ? 'Zasady ogólne (12%)'
           : p.pitMode,
     });
+    row.height = 30;
+    const zebraArgb = idx % 2 === 0 ? 'FFFFFFFF' : 'FFF8FAFC';
+    row.eachCell((c: ExcelCell) => {
+      c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: zebraArgb } };
+    });
   });
 
   // ============================================================================
   // ARKUSZ 2: STANDARD (Krok 3)
   // ============================================================================
-  const wsStandard = workbook.addWorksheet('2. Wynik Standard (Krok 3)');
+  const wsStandard = workbook.addWorksheet('2. Kalkulacja Standard');
   const stdColumns = [
     { header: 'ID Pracownika', key: 'id', width: 25 },
     { header: 'Etat / Zlecenie', key: 'typUmowy', width: 15 },
@@ -332,7 +373,17 @@ export const generateFullHistoryExcel = async ({
   ];
   wsStandard.columns = stdColumns;
 
-  applySegmentedHeaders(wsStandard, 'segmented');
+  const stdGroups = [
+    { label: 'Identyfikacja',   from: 1,  to: 2,  darkArgb: 'FF1E3A8A', lightArgb: 'FF3B82F6', dataArgb: 'FFDBEAFE' },
+    { label: 'Wyniki Kluczowe', from: 3,  to: 5,  darkArgb: 'FF166534', lightArgb: 'FF16A34A', dataArgb: 'FFD1FAE5' },
+    { label: 'ZUS Pracownika',  from: 6,  to: 12, darkArgb: 'FF0F5681', lightArgb: 'FF0284C7', dataArgb: 'FFE0F2FE' },
+    { label: 'Podatek PIT',     from: 13, to: 17, darkArgb: 'FF6D28D9', lightArgb: 'FF7C3AED', dataArgb: 'FFEDE9FE' },
+    { label: 'ZUS Pracodawcy',  from: 18, to: 24, darkArgb: 'FF9F1239', lightArgb: 'FFE11D48', dataArgb: 'FFFFE4E6' },
+  ];
+  const stdDataArgbMap = new Map<number, string>(
+    stdGroups.flatMap(g => { const r: [number, string][] = []; for (let c = g.from; c <= g.to; c++) r.push([c, g.dataArgb]); return r; })
+  );
+  applyGroupedHeaders(wsStandard, stdGroups);
 
   const stdTotals = Array(stdColumns.length).fill(0); // 0-based
 
@@ -370,7 +421,16 @@ export const generateFullHistoryExcel = async ({
       zusRazem,
     ];
 
-    wsStandard.addRow(rowValues);
+    const stdRow = wsStandard.addRow(rowValues);
+    stdRow.height = 30;
+    {
+      const isEven = wyniki.szczegoly.indexOf(w) % 2 === 0;
+      for (let colNum = 1; colNum <= stdGroups[stdGroups.length - 1].to; colNum++) {
+        const cell = stdRow.getCell(colNum);
+        const argb = isEven ? (stdDataArgbMap.get(colNum) ?? 'FFFFFFFF') : 'FFFFFFFF';
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb } };
+      }
+    }
 
     // Add to totals for numeric columns (index 2 onwards, except stawkaPit at 14)
     for (let i = 2; i < rowValues.length; i++) {
@@ -392,7 +452,7 @@ export const generateFullHistoryExcel = async ({
   // ============================================================================
   // ARKUSZ 3: PODZIAŁ STRATTON (Krok 4)
   // ============================================================================
-  const wsPodzial = workbook.addWorksheet('3. Wynik Podział (Krok 4)');
+  const wsPodzial = workbook.addWorksheet('3. Kalkulacja STRATTON');
   const podzColumns = [
     { header: 'ID Pracownika', key: 'id', width: 25 },
     { header: 'Etat / Zlecenie', key: 'typUmowy', width: 15 },
@@ -415,13 +475,13 @@ export const generateFullHistoryExcel = async ({
       style: { numFmt: styles.currencyPlain },
     },
     {
-      header: 'Dodatek STRATTON netto',
+      header: 'Voucher Netto',
       key: 'strattonNetto',
       width: 15,
       style: { numFmt: styles.currencyPlain },
     },
     {
-      header: 'Dodatek STRATTON brutto',
+      header: 'Voucher Brutto',
       key: 'strattonBrutto',
       width: 15,
       style: { numFmt: styles.currencyPlain },
@@ -572,7 +632,18 @@ export const generateFullHistoryExcel = async ({
   ];
   wsPodzial.columns = podzColumns;
 
-  applySegmentedHeaders(wsPodzial, 'segmented');
+  const podzGroups = [
+    { label: 'Identyfikacja',  from: 1,  to: 2,  darkArgb: 'FF1E3A8A', lightArgb: 'FF3B82F6', dataArgb: 'FFDBEAFE' },
+    { label: 'Wynagrodzenie',  from: 3,  to: 8,  darkArgb: 'FF166534', lightArgb: 'FF16A34A', dataArgb: 'FFD1FAE5' },
+    { label: 'Rozliczenie',    from: 9,  to: 14, darkArgb: 'FF0F766E', lightArgb: 'FF0D9488', dataArgb: 'FFCCFBF1' },
+    { label: 'ZUS Pracownika', from: 15, to: 22, darkArgb: 'FF0F5681', lightArgb: 'FF0284C7', dataArgb: 'FFE0F2FE' },
+    { label: 'Podatek PIT',    from: 23, to: 28, darkArgb: 'FF6D28D9', lightArgb: 'FF7C3AED', dataArgb: 'FFEDE9FE' },
+    { label: 'ZUS Pracodawcy', from: 29, to: 35, darkArgb: 'FF9F1239', lightArgb: 'FFE11D48', dataArgb: 'FFFFE4E6' },
+  ];
+  const podzDataArgbMap = new Map<number, string>(
+    podzGroups.flatMap(g => { const r: [number, string][] = []; for (let c = g.from; c <= g.to; c++) r.push([c, g.dataArgb]); return r; })
+  );
+  applyGroupedHeaders(wsPodzial, podzGroups);
 
   const podzTotals = Array(podzColumns.length).fill(0);
 
@@ -593,8 +664,8 @@ export const generateFullHistoryExcel = async ({
       s.netto, // Łączna wartość wynagrodzenia netto
       isStudent ? s.netto : p.zasadnicza.netto, // Wynagrodzenie w formie pieniężnej netto
       isStudent ? s.brutto : p.zasadnicza.brutto, // Brutto od netto
-      isStudent ? 0 : p.swiadczenie.netto, // Dodatek STRATTON netto
-      isStudent ? 0 : p.swiadczenie.brutto, // Dodatek STRATTON brutto
+      isStudent ? 0 : p.swiadczenie.netto, // Voucher Netto
+      isStudent ? 0 : p.swiadczenie.brutto, // Voucher Brutto
       isStudent ? 0 : p.swiadczenie.zaliczka, // Zaliczka od świadczenia netto
       isStudent ? s.brutto : p.pit.lacznyPrzychod,
       isStudent ? s.pit : p.pit.kwota,
@@ -625,7 +696,16 @@ export const generateFullHistoryExcel = async ({
       zusRazemPrac + zusRazemPracodawca,
     ];
 
-    wsPodzial.addRow(rowValues);
+    const podzRow = wsPodzial.addRow(rowValues);
+    podzRow.height = 30;
+    {
+      const isEven = wyniki.szczegoly.indexOf(w) % 2 === 0;
+      for (let colNum = 1; colNum <= podzGroups[podzGroups.length - 1].to; colNum++) {
+        const cell = podzRow.getCell(colNum);
+        const argb = isEven ? (podzDataArgbMap.get(colNum) ?? 'FFFFFFFF') : 'FFFFFFFF';
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb } };
+      }
+    }
 
     for (let i = 2; i < rowValues.length; i++) {
       if (i !== 24 && typeof rowValues[i] === 'number') {
@@ -664,13 +744,13 @@ export const generateFullHistoryExcel = async ({
       style: { numFmt: styles.currencyPlain },
     },
     {
-      header: 'Dodatek STRATTON brutto',
+      header: 'Voucher Brutto',
       key: 'strattonBrutto',
       width: 15,
       style: { numFmt: styles.currencyPlain },
     },
     {
-      header: 'Dodatek STRATTON netto',
+      header: 'Voucher Netto',
       key: 'strattonNetto',
       width: 15,
       style: { numFmt: styles.currencyPlain },
@@ -812,7 +892,7 @@ export const generateFullHistoryExcel = async ({
   const compareTotalsStandard = Array(compColumns.length).fill(0);
   const compareTotalsDiff = Array(compColumns.length).fill(0);
 
-  wyniki.szczegoly.forEach((w) => {
+  wyniki.szczegoly.forEach((w, empIdx) => {
     const isStudent = w.pracownik.trybSkladek === 'STUDENT_UZ';
     const std = w.standard;
     const podz = w.podzial;
@@ -821,6 +901,7 @@ export const generateFullHistoryExcel = async ({
       ? w.pracownik.imie + ' ' + w.pracownik.nazwisko
       : 'Pracownik ' + w.pracownik.id;
     const etatZlecenie = w.pracownik.typUmowy === 'UOP' ? 'Etat' : 'Zlecenie';
+    const compZebraArgb = empIdx % 2 === 0 ? 'FFFFFFFF' : 'FFF8FAFC';
 
     const sLaczneNetto = std.netto;
     const sPienieznaNetto = std.netto;
@@ -850,7 +931,7 @@ export const generateFullHistoryExcel = async ({
     const sZusPracodawcaSuma = std.zusPracodawca.suma;
     const sZusSumaCalkowita = sZusPracownikSuma + sZusPracodawcaSuma + sKwotaPit;
 
-    wsCompare.addRow({
+    const etatRow = wsCompare.addRow({
       wariant: '1 ETAT',
       id: pracownikString,
       etatZlecenie: etatZlecenie,
@@ -882,6 +963,10 @@ export const generateFullHistoryExcel = async ({
       fgspPracodawca: sFgsp,
       zusPracodawcaSuma: sZusPracodawcaSuma,
       zusSumaCalkowita: sZusSumaCalkowita,
+    });
+    etatRow.height = 30;
+    etatRow.eachCell((c: ExcelCell) => {
+      c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: compZebraArgb } };
     });
 
     // ================= STRATTON ROW ==================
@@ -923,7 +1008,7 @@ export const generateFullHistoryExcel = async ({
       : podz.zasadnicza.zusPracodawca.suma;
     const pZusSumaCalkowita = pZusPracownikSuma + pZusPracodawcaSuma + pKwotaPit;
 
-    wsCompare.addRow({
+    const strattonRow = wsCompare.addRow({
       wariant: 'STRATTON',
       id: pracownikString,
       etatZlecenie: etatZlecenie,
@@ -955,6 +1040,10 @@ export const generateFullHistoryExcel = async ({
       fgspPracodawca: pFgsp,
       zusPracodawcaSuma: pZusPracodawcaSuma,
       zusSumaCalkowita: pZusSumaCalkowita,
+    });
+    strattonRow.height = 30;
+    strattonRow.eachCell((c: ExcelCell) => {
+      c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: compZebraArgb } };
     });
 
     // ================= DIFF ROW ==================
@@ -1117,6 +1206,7 @@ export const generateFullHistoryExcel = async ({
       zusSumaCalkowita: dZusSumaCalkowita,
     });
 
+    diffRow.height = 30;
     diffRow.eachCell((c: ExcelCell) => {
       c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF00008B' } };
       c.font = { color: { argb: 'FFFFFFFF' }, bold: true };
@@ -1142,170 +1232,396 @@ export const generateFullHistoryExcel = async ({
     });
   });
 
-  // ARKUSZ 5: PODSUMOWANIE z Kroku 6
+  // ARKUSZ 5: PODSUMOWANIE SUMA
   // ============================================================================
-  const wsPodsumowanie = workbook.addWorksheet('5. Podsumowanie (Krok 6)');
+  const wsPodsumowanie = workbook.addWorksheet('5. Podsumowanie');
   wsPodsumowanie.columns = [
-    { header: 'KATEGORIA KOSZTOWA', key: 'kategoria', width: 50 },
-    {
-      header: 'OBECNIE (STANDARD)',
-      key: 'standard',
-      width: 25,
-      style: { numFmt: styles.currencyPlain },
-    },
-    {
-      header: activeModel === 'PRIME' ? 'Eliton Prime™ PLUS' : 'Eliton Prime™',
-      key: 'eliton',
-      width: 35,
-      style: { numFmt: styles.currencyPlain },
-    },
-    { header: 'ZMIANA', key: 'roznica', width: 20, style: { numFmt: styles.currencyPlain } },
+    { header: 'Porównanie wszystkich pracowników z listy', key: 'kategoria', width: 65 },
+    { header: 'Kalkulacja Standard', key: 'standard', width: 30, style: { numFmt: styles.currencyPlain } },
+    { header: 'Kalkulacja STRATTON', key: 'eliton',   width: 22, style: { numFmt: styles.currencyPlain } },
+    { header: 'Różnica',             key: 'roznica',  width: 18, style: { numFmt: styles.currencyPlain } },
   ];
 
   applySegmentedHeaders(wsPodsumowanie, 'podsumowanie');
+  // Kolumna A nagłówka — bez zawijania tekstu (szerokość 65 wystarczy)
+  wsPodsumowanie.getRow(1).getCell(1).alignment = { vertical: 'middle', horizontal: 'left' };
+  wsPodsumowanie.getRow(1).height = 30;
 
-  // Wstawiamy info z kroku podsumowanie
-  const totalProvision = wyniki.podsumowanie.prowizja;
-  wsPodsumowanie.addRow([
-    '* Szczegółowe zestawienie i różnice dla poszczególnych pracowników znajdują się w arkuszu "4. Porównanie Szczegółowe".',
-  ]);
-  const wsPodLastRow = wsPodsumowanie.lastRow;
-  if (wsPodLastRow) {
-    const infoCell = wsPodLastRow.getCell(1);
-    infoCell.font = { italic: true, color: { argb: 'FF64748B' } };
-  }
-  wsPodsumowanie.addRow([]);
+  // ── Aggregated values ────────────────────────────────────────────────────
+  const totalProvision   = wyniki.podsumowanie.prowizja;
   const baseBenefitNetto = prowizjaProc > 0 ? totalProvision / (prowizjaProc / 100) : 0;
-  const includeRaises = activeModel === 'PRIME';
-  const raiseAmount = includeRaises ? baseBenefitNetto * 0.04 : 0;
-  const adminAmount = baseBenefitNetto * 0.02;
-  const feeAmount = includeRaises
-    ? Math.max(0, totalProvision - raiseAmount - adminAmount)
-    : Math.max(0, totalProvision - adminAmount);
+  const includeRaises    = activeModel === 'PRIME';
+  const raiseAmount      = 0; // +4% podwyżka usunięta
+  const adminAmount      = (includeRaises && !isLegalizacja) ? baseBenefitNetto * 0.02 : 0;
+  const feeAmount        = Math.max(0, totalProvision - raiseAmount - adminAmount);
 
   const stdBrutto = wyniki.szczegoly.reduce((acc, w) => acc + w.standard.brutto, 0);
   const strBrutto = wyniki.szczegoly.reduce(
-    (acc, w) =>
-      acc +
-      (w.pracownik.trybSkladek === 'STUDENT_UZ' ? w.standard.brutto : w.podzial.pit.lacznyPrzychod),
+    (acc, w) => acc + (w.pracownik.trybSkladek === 'STUDENT_UZ'
+      ? w.standard.brutto
+      : w.podzial.pit.lacznyPrzychod),
     0
   );
-
   const stdZusPracodawca = wyniki.szczegoly.reduce(
-    (acc, w) => acc + w.standard.zusPracodawca.suma,
-    0
+    (acc, w) => acc + w.standard.zusPracodawca.suma, 0
   );
   const strZusPracodawca = wyniki.szczegoly.reduce(
-    (acc, w) =>
-      acc +
-      (w.pracownik.trybSkladek === 'STUDENT_UZ'
-        ? w.standard.zusPracodawca.suma
-        : w.podzial.zasadnicza.zusPracodawca.suma),
+    (acc, w) => acc + (w.pracownik.trybSkladek === 'STUDENT_UZ'
+      ? w.standard.zusPracodawca.suma
+      : w.podzial.zasadnicza.zusPracodawca.suma),
     0
   );
-
   const stdZusPracown = wyniki.szczegoly.reduce(
-    (acc, w) => acc + w.standard.zusPracownik.suma + w.standard.zdrowotna,
-    0
+    (acc, w) => acc + w.standard.zusPracownik.suma + w.standard.zdrowotna, 0
   );
   const strZusPracown = wyniki.szczegoly.reduce(
-    (acc, w) =>
-      acc +
-      (w.pracownik.trybSkladek === 'STUDENT_UZ'
-        ? w.standard.zusPracownik.suma
-        : w.podzial.zasadnicza.zusPracownik.suma + w.podzial.zasadnicza.zdrowotna),
+    (acc, w) => acc + (w.pracownik.trybSkladek === 'STUDENT_UZ'
+      ? w.standard.zusPracownik.suma + w.standard.zdrowotna
+      : w.podzial.zasadnicza.zusPracownik.suma + w.podzial.zasadnicza.zdrowotna),
     0
   );
-
   const stdNetto = wyniki.szczegoly.reduce((acc, w) => acc + w.standard.netto, 0);
   const strNetto = wyniki.szczegoly.reduce(
-    (acc, w) =>
-      acc + (w.pracownik.trybSkladek === 'STUDENT_UZ' ? w.standard.netto : w.podzial.doWyplaty),
+    (acc, w) => acc + (w.pracownik.trybSkladek === 'STUDENT_UZ' ? w.standard.netto : w.podzial.doWyplaty),
+    0
+  );
+  const stdKosztBB      = stdBrutto + stdZusPracodawca;
+  const strKosztBB      = strBrutto + strZusPracodawca;
+  const stdKosztMiesiac = wyniki.podsumowanie.sumaKosztStandard;
+  const strKosztMiesiac = wyniki.podsumowanie.sumaKosztPodzial + totalProvision;
+  const oszczednosc     = stdKosztMiesiac - strKosztMiesiac;
+  const totalSwiadczenieNettoSum = wyniki.szczegoly.reduce(
+    (acc, w) => acc + (w.pracownik.trybSkladek === 'STUDENT_UZ' ? 0 : w.podzial.swiadczenie.netto),
     0
   );
 
-  const addSummaryRow = (kat: string, st: number | null, el: number, customDiff?: number) => {
-    const diff = customDiff !== undefined ? customDiff : st !== null ? el - st : el;
-    const row = wsPodsumowanie.addRow({
-      kategoria: kat,
-      standard: st !== null ? st : '-',
-      eliton: el,
-      roznica: diff,
-    });
+  // ── Row number planning ───────────────────────────────────────────────────
+  // Row 1 = column header (from ws.columns), addRow() assigns rows 2, 3, 4 ...
+  let _rn = 2;
+  _rn += 6; // rows 2-7: brutto, zus_prac, zus_pracown, koszt_bb, netto, prowizja
+  if (includeRaises && raiseAmount > 0) _rn += 1;
+  if (adminAmount > 0) _rn += 1;
+  _rn += 1;                     // totalA
+  _rn += 1;                     // spacer
+  const rowLabel = _rn++;       // label "Wpisz ID pracownika"
+  const rowInput = _rn++;       // input (yellow, value = 1)
+  _rn += 1;                     // spacer
+  _rn += 1;                     // header C
+  _rn += 6;                     // rows brutto..prowizja (section C)
+  if (includeRaises && raiseAmount > 0) _rn += 1;
+  if (adminAmount > 0) _rn += 1;
+  _rn += 1;                     // totalC
+  _rn += 1;                     // spacer
+  _rn += 1;                     // helper header row
+  const helperDataStart = _rn;
+  const helperDataEnd   = helperDataStart + wyniki.szczegoly.length - 1;
 
-    // Zmiana color
-    const diffCell = row.getCell(4); // ZMIANA
-    if (diff > 0.01) {
-      diffCell.font = { color: { argb: 'FFEF4444' }, bold: true }; // Czerwony na plusie dla kosztów (lub inny, wg reguł. Ale w excelu ujemne na zielono bo oszczędność, dodatnie na czerwono - chociaż to zależy. Przeważnie tak było w aplikacji)
-    } else if (diff < -0.01) {
-      diffCell.font = { color: { argb: 'FF22C55E' }, bold: true }; // Zielony
+  // ── VLOOKUP helpers ───────────────────────────────────────────────────────
+  // Cols F-U (6-21): ID, std_brutto, str_brutto, std_zus_prac, str_zus_prac,
+  //   std_zus_pracown, str_zus_pracown, std_netto, str_netto,
+  //   std_koszt_bb, str_koszt_bb, prowizja_prop, raise_prop, admin_prop,
+  //   std_koszt_total, str_koszt_total   (16 cols total)
+  const hlookupRange = `$F$${helperDataStart}:$U$${helperDataEnd}`;
+  const dropRef      = `$B$${rowInput}`;
+  const vl = (colOffset: number) =>
+    `=IFERROR(VLOOKUP(${dropRef},${hlookupRange},${colOffset},FALSE),0)`;
+
+  // ── Section A helper: add one data row ────────────────────────────────────
+  let _rowAIdx = 0;
+  const addSumRow = (kat: string, std: number | string, eliton: number, diff: number) => {
+    const zebraArgb = _rowAIdx % 2 === 0 ? 'FFFFFFFF' : 'FFF8FAFC';
+    _rowAIdx++;
+    const row = wsPodsumowanie.addRow({ kategoria: kat, standard: std, eliton, roznica: diff });
+    row.height = 22;
+    row.eachCell((c: ExcelCell) => {
+      c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: zebraArgb } };
+    });
+    row.getCell(1).font = { bold: true, size: 10, color: { argb: 'FF1E293B' } };
+    row.getCell(1).alignment = { vertical: 'middle' };
+    row.getCell(2).alignment = { horizontal: 'right', vertical: 'middle' };
+    row.getCell(3).alignment = { horizontal: 'right', vertical: 'middle' };
+    const diffCell = row.getCell(4);
+    diffCell.alignment = { horizontal: 'right', vertical: 'middle' };
+    if (diff < -0.01) {
+      diffCell.font = { color: { argb: 'FF22C55E' }, bold: true };
+    } else if (diff > 0.01) {
+      diffCell.font = { color: { argb: 'FFEF4444' }, bold: true };
     }
     return row;
   };
 
-  addSummaryRow('Wynagrodzenie pracowników Brutto\r\nZ UMOWY', stdBrutto, strBrutto);
-  addSummaryRow('ZUS Pracodawcy\r\nEMERYTALNA, RENTOWA, WYP.', stdZusPracodawca, strZusPracodawca);
-  addSummaryRow('ZUS Pracownika\r\nSPOŁECZNE + ZDROWOTNE', stdZusPracown, strZusPracown);
-
-  const nettoRow = addSummaryRow('Netto Pracownika\r\nDO WYPŁATY (NA RĘKĘ)', stdNetto, strNetto);
-  // Netto has diff: zielone dla >=0 w aplikacji, ale w arkuszu zostawmy formatDiff
-  if (strNetto - stdNetto >= -0.01) {
-    nettoRow.getCell(4).font = { color: { argb: 'FF22C55E' }, bold: true };
-  }
-
-  wsPodsumowanie.addRow({}); // spacer
-
-  addSummaryRow(
-    `Opłata serwisowa EBS\r\n${prowizjaProc}% wartości nominalnej świadczeń`,
-    null,
-    feeAmount,
-    feeAmount
-  );
-
-  if (adminAmount > 0) {
-    addSummaryRow(
-      'Bonus dla Działu Księgowo-Kadrowego\r\nwyliczany od świadczenia netto\r\n2% WYPŁACANE PRZEZ STRATTON',
-      null,
-      adminAmount,
-      adminAmount
-    );
-  }
+  // ── Section A rows ────────────────────────────────────────────────────────
+  addSumRow('Wynagrodzenie brutto na umowie',                         stdBrutto,        strBrutto,        strBrutto - stdBrutto);
+  addSumRow('Suma składek ZUS pracodawcy',                            stdZusPracodawca, strZusPracodawca, strZusPracodawca - stdZusPracodawca);
+  addSumRow('Suma składek ZUS (społeczna i zdrowotna) pracowników',   stdZusPracown,    strZusPracown,    strZusPracown - stdZusPracown);
+  addSumRow('Całkowity koszt pracodawcy (BRUTTO BRUTTO)',             stdKosztBB,       strKosztBB,       strKosztBB - stdKosztBB);
+  addSumRow('Wynagrodzenie netto pracowników',                        stdNetto,         strNetto,         strNetto - stdNetto);
+  addSumRow('Prowizja STRATTON',                                      '-',              feeAmount,        feeAmount);
   if (includeRaises && raiseAmount > 0) {
-    addSummaryRow(
-      'Dodatkowa podwyżka wynagrodzenia dla pracowników\r\nwyliczana od świadczenia netto\r\n+4% świadczeń rzeczowych EBS finansowane przez Stratton Prime',
-      null,
-      raiseAmount,
-      raiseAmount
-    );
+    addSumRow('Bonus dla pracownika (+4% świadczeń rzeczowych EBS)', '-', raiseAmount, raiseAmount);
+  }
+  if (adminAmount > 0) {
+    addSumRow('Bonus działu Księgowo-Kadrowego (2% świadczenia netto EBS)', '-', adminAmount, adminAmount);
   }
 
-  wsPodsumowanie.addRow({}); // spacer
-
-  // SUM ROW (CAŁKOWITY KOSZT)
-  const stdKosztMiesiac = wyniki.podsumowanie.sumaKosztStandard;
-  const strKosztMiesiac = wyniki.podsumowanie.sumaKosztPodzial + totalProvision;
-  const oszczednosc = stdKosztMiesiac - strKosztMiesiac; // Zwykle Standard - Eliton (dodatnia oszczędność na zielono)
-
-  const sumRow = wsPodsumowanie.addRow({
-    kategoria: 'CAŁKOWITY KOSZT BRUTTO PRACODAWCY\r\n(Miesięcznie)',
-    standard: stdKosztMiesiac,
-    eliton: strKosztMiesiac,
-    roznica: -oszczednosc, // tak zeby pokazalo "-2000" tak jak na screenie
+  // ── Total A row ───────────────────────────────────────────────────────────
+  const totalARow = wsPodsumowanie.addRow({
+    kategoria: 'Całkowity koszt pracodawcy z uwzględnieniem prowizji STRATTON',
+    standard:  stdKosztMiesiac,
+    eliton:    strKosztMiesiac,
+    roznica:   strKosztMiesiac - stdKosztMiesiac,
   });
-
-  sumRow.height = 30;
-  sumRow.eachCell((c: ExcelCell) => {
-    c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F172A' } };
+  totalARow.height = 30;
+  totalARow.eachCell((c: ExcelCell) => {
+    c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E3A8A' } };
     c.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+    c.alignment = { vertical: 'middle' };
   });
-  // Oszczędność kolumna zielona
-  sumRow.getCell(4).font = { bold: true, color: { argb: 'FF22C55E' } };
+  totalARow.getCell(2).alignment = { horizontal: 'right', vertical: 'middle' };
+  totalARow.getCell(3).alignment = { horizontal: 'right', vertical: 'middle' };
+  totalARow.getCell(4).font = { bold: true, color: { argb: oszczednosc > 0.01 ? 'FF22C55E' : 'FFEF4444' } };
+  totalARow.getCell(4).alignment = { horizontal: 'right', vertical: 'middle' };
+
+  // ── Spacer ────────────────────────────────────────────────────────────────
+  wsPodsumowanie.addRow({});
+
+  // ── Label row ─────────────────────────────────────────────────────────────
+  const labelRow5 = wsPodsumowanie.addRow({});
+  labelRow5.height = 24;
+  labelRow5.getCell(1).value = 'Wybierz pracownika';
+  labelRow5.getCell(1).font  = { bold: true, size: 11, color: { argb: 'FF1E293B' } };
+  labelRow5.getCell(1).alignment = { vertical: 'middle' };
+  (wsPodsumowanie as any).mergeCells(rowLabel, 1, rowLabel, 2);
+
+  // ── Input row ─────────────────────────────────────────────────────────────
+  const firstWorkerName = wyniki.szczegoly.length > 0
+    ? (`${wyniki.szczegoly[0].pracownik.imie} ${wyniki.szczegoly[0].pracownik.nazwisko}`.trim() || 'Pracownik 1')
+    : '';
+  const inputRow5 = wsPodsumowanie.addRow({});
+  inputRow5.height = 26;
+  const inputCell5 = inputRow5.getCell(2);
+  inputCell5.value = firstWorkerName;
+  inputCell5.font  = { bold: true, size: 11, color: { argb: 'FF1E293B' } };
+  inputCell5.fill  = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFF99' } };
+  inputCell5.alignment = { horizontal: 'left', vertical: 'middle' };
+  inputCell5.border = {
+    top:    { style: 'medium', color: { argb: 'FFFFCC00' } },
+    left:   { style: 'medium', color: { argb: 'FFFFCC00' } },
+    bottom: { style: 'medium', color: { argb: 'FFFFCC00' } },
+    right:  { style: 'medium', color: { argb: 'FFFFCC00' } },
+  };
+  inputCell5.protection = { locked: false };
+  (wsPodsumowanie as any).getCell(`B${rowInput}`).dataValidation = {
+    type: 'list',
+    allowBlank: false,
+    showDropDown: false,
+    formulae: [`$F$${helperDataStart}:$F$${helperDataEnd}`],
+  };
+  inputRow5.getCell(3).value = '← wybierz pracownika z listy';
+  inputRow5.getCell(3).font  = { italic: true, size: 9, color: { argb: 'FF64748B' } };
+
+  // ── Spacer ────────────────────────────────────────────────────────────────
+  wsPodsumowanie.addRow({});
+
+  // ── Section C header ──────────────────────────────────────────────────────
+  const secCHdrRow = wsPodsumowanie.addRow({
+    kategoria: 'Porównanie dla wyszukiwanego pracownika',
+    standard:  'Kalkulacja standard',
+    eliton:    'Kalkulacja STRATTON',
+    roznica:   'Różnica',
+  });
+  secCHdrRow.height = 26;
+  secCHdrRow.eachCell((c: ExcelCell) => {
+    c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E40AF' } };
+    c.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+    c.alignment = { horizontal: 'center', vertical: 'middle' };
+  });
+  secCHdrRow.getCell(1).alignment = { horizontal: 'left', vertical: 'middle' };
+
+  // ── Section C helper: add VLOOKUP row ─────────────────────────────────────
+  // stdOffset = 0 → standard cell shows literal '-', otherwise VLOOKUP(stdOffset)
+  // isAddedCost = true → diff colored red (additional cost)
+  let _rowCIdx = 0;
+  const addVlRow = (kat: string, stdOffset: number, strOffset: number, isAddedCost: boolean) => {
+    const zebraArgb = _rowCIdx % 2 === 0 ? 'FFFFFFFF' : 'FFF8FAFC';
+    _rowCIdx++;
+    const r = wsPodsumowanie.addRow({ kategoria: kat });
+    r.height = 22;
+    r.eachCell((c: ExcelCell) => {
+      c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: zebraArgb } };
+    });
+    r.getCell(1).font = { bold: true, size: 10, color: { argb: 'FF1E293B' } };
+    r.getCell(1).alignment = { vertical: 'middle' };
+    const stdCell = r.getCell(2);
+    if (stdOffset > 0) {
+      stdCell.value  = { formula: vl(stdOffset) };
+      stdCell.numFmt = styles.currencyPlain;
+    } else {
+      stdCell.value = '-';
+    }
+    stdCell.fill      = { type: 'pattern', pattern: 'solid', fgColor: { argb: zebraArgb } };
+    stdCell.alignment = { horizontal: 'right', vertical: 'middle' };
+    const strCell = r.getCell(3);
+    strCell.value  = { formula: vl(strOffset) };
+    strCell.numFmt = styles.currencyPlain;
+    strCell.fill   = { type: 'pattern', pattern: 'solid', fgColor: { argb: zebraArgb } };
+    strCell.alignment = { horizontal: 'right', vertical: 'middle' };
+    const diffCell = r.getCell(4);
+    diffCell.value = stdOffset > 0
+      ? { formula: `=IFERROR(VLOOKUP(${dropRef},${hlookupRange},${strOffset},FALSE)-VLOOKUP(${dropRef},${hlookupRange},${stdOffset},FALSE),0)` }
+      : { formula: vl(strOffset) };
+    diffCell.numFmt = styles.currencyPlain;
+    diffCell.fill   = { type: 'pattern', pattern: 'solid', fgColor: { argb: zebraArgb } };
+    diffCell.font   = { bold: true, color: { argb: isAddedCost ? 'FFEF4444' : 'FF22C55E' } };
+    diffCell.alignment = { horizontal: 'right', vertical: 'middle' };
+    return r;
+  };
+
+  // ── Section C rows ────────────────────────────────────────────────────────
+  // F=1(ID), G=2(std_brutto), H=3(str_brutto), I=4(std_zus_prac), J=5(str_zus_prac),
+  // K=6(std_zus_pracown), L=7(str_zus_pracown), M=8(std_netto), N=9(str_netto),
+  // O=10(std_koszt_bb), P=11(str_koszt_bb), Q=12(prowizja_prop), R=13(raise_prop),
+  // S=14(admin_prop), T=15(std_koszt_total), U=16(str_koszt_total)
+  addVlRow('Wynagrodzenie brutto na umowie',                        2,  3,  false);
+  addVlRow('Suma składek ZUS pracodawcy',                           4,  5,  false);
+  addVlRow('Suma składek ZUS (społeczna i zdrowotna) pracowników',  6,  7,  false);
+  addVlRow('Całkowity koszt pracodawcy (BRUTTO BRUTTO)',            10, 11, false);
+  addVlRow('Wynagrodzenie netto pracowników',                       8,  9,  false);
+  addVlRow('Prowizja STRATTON',                                     0,  12, true);
+  if (includeRaises && raiseAmount > 0) {
+    addVlRow('Bonus dla pracownika (+4% świadczeń rzeczowych EBS)', 0, 13, true);
+  }
+  if (adminAmount > 0) {
+    addVlRow('Bonus działu Księgowo-Kadrowego (2% świadczenia netto EBS)', 0, 14, true);
+  }
+
+  // ── Total C row ───────────────────────────────────────────────────────────
+  const totalCRow = wsPodsumowanie.addRow({
+    kategoria: 'Całkowity koszt pracodawcy z uwzględnieniem prowizji STRATTON',
+  });
+  totalCRow.height = 30;
+  totalCRow.eachCell((c: ExcelCell) => {
+    c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E3A8A' } };
+    c.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+    c.alignment = { vertical: 'middle' };
+  });
+  const tcStd = totalCRow.getCell(2);
+  tcStd.value  = { formula: vl(15) };
+  tcStd.numFmt = styles.currencyPlain;
+  tcStd.font   = { bold: true, color: { argb: 'FFFFFFFF' } };
+  tcStd.fill   = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E3A8A' } };
+  tcStd.alignment = { horizontal: 'right', vertical: 'middle' };
+  const tcStr = totalCRow.getCell(3);
+  tcStr.value  = { formula: vl(16) };
+  tcStr.numFmt = styles.currencyPlain;
+  tcStr.font   = { bold: true, color: { argb: 'FFFFFFFF' } };
+  tcStr.fill   = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E3A8A' } };
+  tcStr.alignment = { horizontal: 'right', vertical: 'middle' };
+  const tcDiff = totalCRow.getCell(4);
+  tcDiff.value  = { formula: `=IFERROR(VLOOKUP(${dropRef},${hlookupRange},16,FALSE)-VLOOKUP(${dropRef},${hlookupRange},15,FALSE),0)` };
+  tcDiff.numFmt = styles.currencyPlain;
+  tcDiff.font   = { bold: true, color: { argb: 'FF22C55E' } };
+  tcDiff.fill   = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E3A8A' } };
+  tcDiff.alignment = { horizontal: 'right', vertical: 'middle' };
+
+  // ── Spacer ────────────────────────────────────────────────────────────────
+  wsPodsumowanie.addRow({});
+
+  // ── Helper data header ────────────────────────────────────────────────────
+  const helperHdrRow5 = wsPodsumowanie.addRow({});
+  const helperHdrLabels5 = [
+    'PRACOWNIK', 'std_brutto', 'str_brutto', 'std_zus_prac', 'str_zus_prac',
+    'std_zus_pracown', 'str_zus_pracown', 'std_netto', 'str_netto',
+    'std_koszt_bb', 'str_koszt_bb', 'prowizja_prop', 'raise_prop', 'admin_prop',
+    'std_koszt_total', 'str_koszt_total',
+  ];
+  helperHdrLabels5.forEach((lbl, i) => {
+    const c = helperHdrRow5.getCell(6 + i);
+    c.value = lbl;
+    c.font  = { size: 7, italic: true, color: { argb: 'FFCCCCCC' } };
+  });
+
+  // ── Helper data rows ──────────────────────────────────────────────────────
+  wyniki.szczegoly.forEach((w, idx) => {
+    const isStudent = w.pracownik.trybSkladek === 'STUDENT_UZ';
+    const s = w.standard;
+    const p = w.podzial;
+    const strBruttoW     = isStudent ? s.brutto : p.pit.lacznyPrzychod;
+    const strZusPracW    = isStudent ? s.zusPracodawca.suma : p.zasadnicza.zusPracodawca.suma;
+    const strZusPracownW = isStudent
+      ? s.zusPracownik.suma + s.zdrowotna
+      : p.zasadnicza.zusPracownik.suma + p.zasadnicza.zdrowotna;
+    const strNettoW         = isStudent ? s.netto : p.doWyplaty;
+    const swiadczenieNettoW = isStudent ? 0 : p.swiadczenie.netto;
+    const ratio             = totalSwiadczenieNettoSum > 0
+      ? swiadczenieNettoW / totalSwiadczenieNettoSum
+      : 0;
+    const prowizjaPropW     = ratio * feeAmount;
+    const raisePropW        = ratio * raiseAmount;
+    const adminPropW        = ratio * adminAmount;
+    const stdKosztBBW       = s.brutto + s.zusPracodawca.suma;
+    const strKosztBBW       = strBruttoW + strZusPracW;
+    const stdKosztTotalW    = s.kosztPracodawcy;
+    const strKosztTotalW    = (isStudent ? s.kosztPracodawcy : p.kosztPracodawcy)
+      + prowizjaPropW + raisePropW + adminPropW;
+
+    const workerName = `${w.pracownik.imie} ${w.pracownik.nazwisko}`.trim() || `Pracownik ${idx + 1}`;
+    const hRow = wsPodsumowanie.getRow(helperDataStart + idx);
+    const helperValues = [
+      workerName,                              // F: PRACOWNIK (name)
+      s.brutto,                                // G: std_brutto
+      strBruttoW,                              // H: str_brutto
+      s.zusPracodawca.suma,                    // I: std_zus_prac
+      strZusPracW,                             // J: str_zus_prac
+      s.zusPracownik.suma + s.zdrowotna,       // K: std_zus_pracown
+      strZusPracownW,                          // L: str_zus_pracown
+      s.netto,                                 // M: std_netto
+      strNettoW,                               // N: str_netto
+      stdKosztBBW,                             // O: std_koszt_bb
+      strKosztBBW,                             // P: str_koszt_bb
+      prowizjaPropW,                           // Q: prowizja_prop
+      raisePropW,                              // R: raise_prop
+      adminPropW,                              // S: admin_prop
+      stdKosztTotalW,                          // T: std_koszt_total
+      strKosztTotalW,                          // U: str_koszt_total
+    ];
+    helperValues.forEach((val, i) => {
+      const c = hRow.getCell(6 + i);
+      c.value = val;
+      c.font  = { size: 8, color: { argb: 'FFBBBBBB' } };
+      if (i > 0) {
+        c.numFmt = styles.currencyPlain;
+      }
+    });
+  });
+
+
+  // ── Ukryj kolumny pomocnicze F–U ─────────────────────────────────────────
+  for (let col = 6; col <= 21; col++) {
+    wsPodsumowanie.getColumn(col).hidden = true;
+  }
+
+  // ── Ochrona arkusza hasłem ────────────────────────────────────────────────
+  await (wsPodsumowanie as any).protect('SP28', {
+    selectLockedCells:   true,
+    selectUnlockedCells: true,
+    formatCells:         false,
+    formatColumns:       false,
+    formatRows:          false,
+    insertColumns:       false,
+    insertRows:          false,
+    deleteColumns:       false,
+    deleteRows:          false,
+    sort:                false,
+    autoFilter:          false,
+  });
 
   // ============================================================================
   // FREEZE, DRUK I NAGŁÓWKI/STOPKI
   // ============================================================================
   for (const ws of [wsPracownicy, wsStandard, wsPodzial, wsCompare, wsPodsumowanie] as any[]) {
-    ws.views = [{ state: 'frozen', ySplit: 1 }];
+    const ySplit = (ws === wsStandard || ws === wsPodzial) ? 2 : 1;
+    ws.views = [{ state: 'frozen', xSplit: 1, ySplit }];
     ws.pageSetup.paperSize = 9;
     ws.pageSetup.orientation = 'landscape';
     ws.pageSetup.fitToPage = true;
@@ -1321,7 +1637,12 @@ export const generateFullHistoryExcel = async ({
   // DOPASOWANIE SZEROKOŚCI KOLUMN I ZWIJANIA TEKSTU
   // ============================================================================
   workbook.worksheets.forEach((worksheet: ExcelWorksheet) => {
+    const isPodsumowanie = worksheet.name === '5. Podsumowanie';
     worksheet.columns.forEach((column: ExcelColumn) => {
+      const colNum = (column as any).number as number;
+      // Kolumna A arkusza 5 — szerokość i zawijanie zarządzane ręcznie
+      const skipWrap  = isPodsumowanie && colNum === 1;
+      const skipWidth = isPodsumowanie && (colNum === 1 || colNum === 2);
       let maxLength = 0;
       column.eachCell({ includeEmpty: true }, (cell: ExcelCell) => {
         const columnLength = cell.value
@@ -1334,13 +1655,17 @@ export const generateFullHistoryExcel = async ({
           maxLength = columnLength;
         }
 
-        if (cell.alignment) {
-          cell.alignment = { ...cell.alignment, wrapText: true, vertical: 'middle' };
-        } else {
-          cell.alignment = { wrapText: true, vertical: 'middle', horizontal: 'center' };
+        if (!skipWrap) {
+          if (cell.alignment) {
+            cell.alignment = { ...cell.alignment, wrapText: true, vertical: 'middle' };
+          } else {
+            cell.alignment = { wrapText: true, vertical: 'middle', horizontal: 'center' };
+          }
         }
       });
-      column.width = Math.min(Math.max(maxLength + 2, 15), 50);
+      if (!skipWidth) {
+        column.width = Math.min(Math.max(maxLength + 2, 12), 30);
+      }
     });
   });
 

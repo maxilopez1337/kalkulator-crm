@@ -1,4 +1,4 @@
-
+﻿
 import React, { useState, useMemo } from 'react';
 import { Zap, TrendingUp } from '../../../shared/icons/Icons';
 import { useAppStore } from '../../../store/AppContext';
@@ -155,7 +155,7 @@ export const StepSzybkaSymulacja = ({ onTransfer }: Props) => {
         const genUZ = simulation.countUZ;
 
         const newEmployees: Pracownik[] = [];
-        let idCounter = Date.now();
+        const idCounter = Date.now();
 
         const createEmp = (type: 'UOP' | 'UZ', i: number) => ({
             id: idCounter + i,
@@ -189,7 +189,7 @@ export const StepSzybkaSymulacja = ({ onTransfer }: Props) => {
         <div className={`h-full flex flex-col xl:flex-row xl:overflow-hidden overflow-y-auto animate-in fade-in zoom-in-95 ${animations.slow}`}>
 
             {/* MOBILE TAB BAR — only on small screens */}
-            <div className="xl:hidden bg-[#001433] border-b border-[#002855] flex shrink-0">
+            <div className="xl:hidden bg-brand border-b border-[#002855] flex shrink-0">
                 <button
                     onClick={() => setMobileTab('params')}
                     className={`flex-1 py-2.5 text-[11px] font-bold uppercase tracking-widest flex items-center justify-center gap-1.5 transition-colors border-b-2 ${mobileTab === 'params' ? 'text-emerald-400 border-emerald-400' : 'text-[#a19f9d] border-transparent'}`}

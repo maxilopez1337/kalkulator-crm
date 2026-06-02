@@ -11,7 +11,7 @@ import { useExcelExport } from '../../../hooks/useExcelExport';
 import { useAppStore } from '../../../store/AppContext';
 import { PodzialTable } from './components/PodzialTable';
 import { useResultsFilter } from '../../../hooks/useResultsFilter';
-import { ButtonSecondary } from '../../../shared/ui/Button';
+
 import { NettoZasadniczaCell } from './components/NettoZasadniczaCell';
 import { SPLIT_TABLE_CONFIG } from './excelTableConfigs';
 import { WynikPracownika } from '../../../entities/calculation/model';
@@ -29,10 +29,9 @@ const PodzialResultCard: React.FC<{ item: WynikPracownika }> = ({ item }) => {
     const doWyplaty = item.podzial.doWyplaty;
     const koszt = item.podzial.kosztPracodawcy;
     const benefit = item.podzial.swiadczenie.netto;
-    const bazaNetto = item.podzial.zasadnicza.nettoGotowka;
 
     return (
-        <div className={`rounded-md border shadow-sm overflow-hidden transition-all ${animations.quick} active:scale-[0.99]
+        <div className={`rounded-sm border ${shadow.elevation4} overflow-hidden transition-all ${animations.quick} active:scale-[0.99]
             ${isStudent ? 'bg-[#f3f2f1] border-[#edebe9] opacity-60 grayscale' : 'bg-white border-[#edebe9]'}
         `}>
             {/* Header */}

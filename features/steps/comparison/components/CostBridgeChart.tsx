@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import { TrendingUp } from '../../../../shared/icons/Icons';
 import { formatPLN } from '../../../../shared/utils/formatters';
 import { CostBridgeChartHero } from './CostBridgeChartHero';
@@ -23,7 +23,7 @@ export const CostBridgeChart: React.FC<CostBridgeChartProps> = ({
     adminAmount,
     activeCard,
 }) => {
-    const [hovered, setHovered] = useState<string | null>(null);
+    const [, setHovered] = useState<string | null>(null);
     const ref = sumaKosztStandard;
     if (ref <= 0) return null;
 
@@ -33,13 +33,13 @@ export const CostBridgeChart: React.FC<CostBridgeChartProps> = ({
     return (
         <div className="bg-white rounded-md border border-[#edebe9] shadow-[0_1.6px_3.6px_0_rgba(0,0,0,0.13),0_0.3px_0.9px_0_rgba(0,0,0,0.11)] overflow-hidden">
             {/* ── HEADER ───────────────────────────────────────────────────── */}
-            <div className="px-5 py-3 flex items-center justify-between border-b border-white/10 bg-[#001433] rounded-t-md">
+            <div className="px-5 py-3 flex items-center justify-between border-b border-white/10 bg-brand rounded-t-md">
                 <h3 className="text-[11px] font-black text-white uppercase tracking-[.18em] flex items-center gap-2">
                     <TrendingUp className="text-emerald-400 w-3.5 h-3.5 shrink-0" />
                     Most Kosztowy — Dekompozycja Oszczędności
                 </h3>
                 <span className={`text-[9px] font-black px-2 py-0.5 uppercase tracking-widest border ${isPrime ? 'bg-transparent text-amber-400 border-amber-500' : 'bg-transparent text-blue-300 border-blue-500'}`}>
-                    {isPrime ? 'Eliton Prime™ PLUS' : 'Eliton Prime™'}
+                    {isPrime ? 'Eliton Prime™' : 'Eliton Prime™'}
                 </span>
             </div>
 
@@ -51,7 +51,7 @@ export const CostBridgeChart: React.FC<CostBridgeChartProps> = ({
             />
 
             {/* ── COLUMN HEADERS ───────────────────────────────────────────── */}
-            <div className="flex items-center gap-2 sm:gap-4 px-5 py-2 border-b border-white/10 bg-[#001433]">
+            <div className="flex items-center gap-2 sm:gap-4 px-5 py-2 border-b border-white/10 bg-brand">
                 <div className="w-7 shrink-0" />
                 <div className="w-28 sm:w-52 shrink-0 text-[9px] font-black text-[#c8c6c4] uppercase tracking-widest">Pozycja</div>
                 <div className="flex-1 text-[9px] font-black text-[#c8c6c4] uppercase tracking-widest">Udział procentowy</div>

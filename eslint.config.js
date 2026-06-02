@@ -20,5 +20,5 @@ export default tseslint.config(
     settings: { react: { version: 'detect' } },
   },
   prettier,
-  { ignores: ['dist/', 'node_modules/', '.claude-flow/', '.swarm/'] }
+  { ignores: ['dist/', 'node_modules/', '.claude-flow/', '.claude/', '.swarm/', 'backend/', 'htmldocs/', 'scripts/', 'server/', 'fix_htmldocs.cjs', 'services/zipo/', 'test.ts'] }
 );

@@ -40,9 +40,10 @@ interface UseSummaryDataParams {
     prowizjaProc: number;
     activeModel: string;
     selectedPracownikId: number | 'ALL';
+    isLegalizacja?: boolean;
 }
 
-export const useSummaryData = ({ szczegoly, prowizjaProc, activeModel, selectedPracownikId }: UseSummaryDataParams) => {
+export const useSummaryData = ({ szczegoly, prowizjaProc, activeModel, selectedPracownikId, isLegalizacja = false }: UseSummaryDataParams) => {
     const list = szczegoly ?? [];
     const globalStats = calculateStats(list, prowizjaProc);
 
@@ -71,14 +72,12 @@ export const useSummaryData = ({ szczegoly, prowizjaProc, activeModel, selectedP
     // Wylicz bonus admina 2% (zgodnie z SummaryComparisonTable)
     const totalProvision = displayedStats.stratton.prowizja;
     // Podstawa prowizji to suma świadczeń netto (nie brutto!)
-    let raiseAmount = 0;
     let adminAmount = 0;
     let feeAmount = 0;
-    if (activeModel === 'PRIME' && prowizjaProc === 26) {
-        // Model PLUS: 20% Success Fee, 4% podwyżka, 2% admin (wszystko z prowizji)
-        feeAmount = totalProvision * (20 / 26);
-        raiseAmount = totalProvision * (4 / 26);
-        adminAmount = totalProvision * (2 / 26);
+    if (activeModel === 'PRIME' && !isLegalizacja) {
+        // Model PRIME: Success Fee (brak podwyżki), 2% admin
+        feeAmount = totalProvision * (20 / 22);
+        adminAmount = totalProvision * (2 / 22);
     } else {
         // Model STANDARD: brak bonusu administracyjnego, całość to Success Fee
         feeAmount = totalProvision;
@@ -101,13 +100,6 @@ export const useSummaryData = ({ szczegoly, prowizjaProc, activeModel, selectedP
             value: taxesState,
             color: '#ef4444' // Red 500
         },
-        // Podwyżka 4% tylko dla PRIME
-        (activeModel === 'PRIME' && raiseAmount > 0) ? {
-            label: 'Podwyżka dla Pracowników',
-            subtext: '+4% świadczeń rzeczowych EBS finansowane przez Stratton Prime',
-            value: raiseAmount,
-            color: '#059669' // Emerald 600
-        } : null,
         // Bonus admina 2% zawsze pokazuj
         adminAmount > 0 ? {
             label: 'Bonus dla Działu Księgowo-Kadrowego',

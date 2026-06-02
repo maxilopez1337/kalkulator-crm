@@ -5,7 +5,7 @@ import { EmptyState } from '../../shared/ui/EmptyState';
 import { ZapisanaKalkulacja } from '../../entities/history/model';
 import { formatPLN } from '../../shared/utils/formatters';
 import { Modal } from '../../shared/ui/Modal';
-import { SectionLabel } from '../../shared/ui/SectionLabel';
+
 import { SearchInput } from '../../shared/ui/SearchInput';
 import { useAppStore, useConfirm } from '../../store/AppContext';
 

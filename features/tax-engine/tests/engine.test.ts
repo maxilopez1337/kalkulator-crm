@@ -1,4 +1,4 @@
-
+﻿
 import { describe, it, expect } from 'vitest';
 import {
     obliczWariantStandard,
@@ -146,7 +146,7 @@ describe('Silnik Podatkowy 2025 (Features Module)', () => {
         });
     });
 
-    // --- 5. INTEGRATION SCENARIOS (ELITON PLUS & FULL APP LOGIC) ---
+    // --- 5. INTEGRATION SCENARIOS (Eliton Prime™ & FULL APP LOGIC) ---
     describe('Scenariusze Integracyjne (Pełna Logika Aplikacji)', () => {
 
         // Helper do tworzenia czystego obiektu pracownika
@@ -217,7 +217,7 @@ describe('Silnik Podatkowy 2025 (Features Module)', () => {
             });
         });
 
-        describe('Scenariusz 2: Logika Eliton Plus (Retencja)', () => {
+        describe('Scenariusz 2: Logika Eliton Prime™ (Retencja)', () => {
             const employees = [
                 createEmployee({ id: 1, nettoDocelowe: 3800 }), // ~Min Krajowa+
                 createEmployee({ id: 2, nettoDocelowe: 8500 }), // Średnia
@@ -243,14 +243,13 @@ describe('Silnik Podatkowy 2025 (Features Module)', () => {
             const oszczednoscNetto = oszczednoscBrutto - kwotaProwizji;
 
             const retentionAmount = oszczednoscNetto * retentionShare;
-            const finalEmployerSavings = oszczednoscNetto - retentionAmount;
 
             it('Powinno zweryfikować dodatnie oszczędności całkowite i dystrybucję retencji', () => {
                 expect(oszczednoscNetto).toBeGreaterThan(0);
                 expect(retentionAmount).toBeCloseTo(oszczednoscNetto * 0.3, 0); // Precyzja 0 (z grubsza liczby całkowite)
             });
 
-            it('Powinno zapewnić spójność Kosztu Pracodawcy w wariancie Plus', () => {
+            it('Powinno zapewnić spójność Kosztu Pracodawcy w wariancie Prime', () => {
                 const costStratton = sumaKosztPodzial + kwotaProwizji;
                 const costPlus = costStratton + retentionAmount;
 

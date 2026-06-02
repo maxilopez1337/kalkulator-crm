@@ -21,6 +21,7 @@ interface SummaryComparisonSectionProps {
     prowizjaProc: number;
     isCustomOffer: boolean;
     handleToggleModel: () => void;
+    isLegalizacja?: boolean;
 }
 
 export const SummaryComparisonSection = ({
@@ -30,10 +31,9 @@ export const SummaryComparisonSection = ({
     wyniki,
     displayedStats,
     activeModel,
-    modelName,
     prowizjaProc,
     isCustomOffer,
-    handleToggleModel,
+    isLegalizacja = false,
 }: SummaryComparisonSectionProps) => (
     <div className="bg-white rounded-md shadow-[0_3.2px_7.2px_0_rgba(0,0,0,0.13),0_0.6px_1.8px_0_rgba(0,0,0,0.11)] border border-[#edebe9] overflow-hidden flex flex-col mt-2">
 
@@ -73,23 +73,6 @@ export const SummaryComparisonSection = ({
                         <ChevronDown className="w-4 h-4" />
                     </div>
                 </div>
-
-                {/* MODEL BADGE */}
-                <div
-                    onClick={handleToggleModel}
-                    title={`Przełącz na ${activeModel === 'PRIME' ? 'Standard' : 'PLUS'}`}
-                    className={`flex items-center gap-2 px-3 py-1.5 rounded-sm border transition-colors cursor-pointer select-none ${
-                    activeModel === 'PRIME'
-                    ? 'bg-amber-50 border-amber-200 text-amber-800 hover:bg-amber-100 hover:border-amber-300'
-                    : 'bg-indigo-50 border-indigo-200 text-indigo-800 hover:bg-indigo-100 hover:border-indigo-300'
-                }`}>
-                    <div className="flex flex-col leading-none">
-                        <span className="text-[9px] opacity-60 font-semibold uppercase tracking-wider mb-0.5">Model</span>
-                        <span className="text-xs font-black tracking-tight">{modelName}</span>
-                    </div>
-                    <div className={`h-6 w-px mx-1 ${activeModel === 'PRIME' ? 'bg-amber-200' : 'bg-indigo-200'}`}></div>
-                    <span className="text-sm font-mono font-bold">{prowizjaProc}%</span>
-                </div>
             </div>
         </div>
 
@@ -105,6 +88,7 @@ export const SummaryComparisonSection = ({
                     stats={displayedStats}
                     prowizjaProc={prowizjaProc}
                     activeModel={activeModel}
+                    isLegalizacja={isLegalizacja}
                 />
             )}
 

@@ -2,7 +2,6 @@
 import React, { useMemo, useState } from 'react';
 import { TrendingUp, Wallet, PieChart, Users, ChevronDown } from '../../../shared/icons/Icons';
 import { SectionLabel } from '../../../shared/ui/SectionLabel';
-import { KpiCard } from '../../../shared/ui/KpiCard';
 import { SearchInput } from '../../../shared/ui/SearchInput';
 import { shadow, animations } from '../../../shared/config/theme';
 import { DataTableToolbar } from '../../../shared/ui/DataTableToolbar';
@@ -19,7 +18,7 @@ import { Avatar } from '../../../shared/ui/Avatar';
 import { EmptyState } from '../../../shared/ui/EmptyState';
 
 // --- MOBILE CARD COMPONENT ---
-const ResultCard: React.FC<{ item: WynikPracownika, standardKoszt: number }> = ({ item, standardKoszt }) => {
+const ResultCard: React.FC<{ item: WynikPracownika, standardKoszt: number }> = ({ item }) => {
     const [expanded, setExpanded] = useState(false);
     
     return (

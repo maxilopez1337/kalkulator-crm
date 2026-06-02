@@ -1,10 +1,10 @@
 
 import React, { useMemo, useRef } from 'react';
-import { ArrowRight, FileText, Database, Settings, Clock, Users, Building, Calculator, Plus, ShieldCheck, Check, Save, Layers, Download } from '../../../shared/icons/Icons';
+import { ArrowRight, FileText, Database, Clock, Building, Calculator, Plus, ShieldCheck, Check, Download } from '../../../shared/icons/Icons';
 import { ButtonPrimary, ButtonSecondary } from '../../../shared/ui/Button';
 import { ActionCard } from '../../../shared/ui/ActionCard';
 import { useAppStore, useConfirm } from '../../../store/AppContext';
-import { animations } from '../../../shared/config/theme';
+import { animations, shadow } from '../../../shared/config/theme';
 import { DEFAULT_FIRMA_STATE } from '../../../store/CompanyContext';
 import { formatPLN } from '../../../shared/utils/formatters';
 import { pl } from '../../../shared/i18n/pl';
@@ -17,7 +17,7 @@ interface Props {
     onConfig: () => void;
 }
 
-export const StepDashboard = ({ onNavigate, onImport, onHistory, onConfig }: Props) => {
+export const StepDashboard = ({ onNavigate, onImport, onHistory }: Props) => {
     const { pracownicy, firma, historia, config, setPracownicy, setFirma, setProwizjaProc, loadFromHistory, loadBackup } = useAppStore();
     const { confirmDialog } = useConfirm();
     const fileInputRef = useRef<HTMLInputElement>(null);
@@ -44,7 +44,7 @@ export const StepDashboard = ({ onNavigate, onImport, onHistory, onConfig }: Pro
             ...DEFAULT_FIRMA_STATE,
             okres: new Date().toISOString().slice(0, 7)
         }); 
-        setProwizjaProc(config.prowizja.plus); // Default to Prime Plus
+        setProwizjaProc(config.prowizja.plus); // Default to Prime
         onNavigate(0);
     };
 
@@ -101,7 +101,7 @@ export const StepDashboard = ({ onNavigate, onImport, onHistory, onConfig }: Pro
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 flex-shrink-0">
                 
                 {/* A. WELCOME / START CARD (2/3 width) */}
-                <div className="col-span-1 md:col-span-2 bg-[#001433] rounded-md px-4 py-3 md:px-7 md:py-5 flex flex-col justify-between relative overflow-hidden shadow-[0_6.4px_14.4px_0_rgba(0,0,0,0.13),0_1.2px_3.6px_0_rgba(0,0,0,0.10)] group">
+                <div className={`col-span-1 md:col-span-2 bg-brand rounded-md px-4 py-3 md:px-7 md:py-5 flex flex-col justify-between relative overflow-hidden ${shadow.elevation16} group`}>
                     <div className="absolute top-0 right-0 w-64 h-64 bg-blue-500 rounded-full blur-[100px] opacity-10 group-hover:opacity-20 transition-opacity pointer-events-none"></div>
                     
                     <div className="relative z-10 flex items-center gap-2 md:gap-4">
@@ -127,7 +127,7 @@ export const StepDashboard = ({ onNavigate, onImport, onHistory, onConfig }: Pro
                             onClick={handleNewCalculation}
                             className="bg-white text-[#201f1e] hover:bg-blue-50 px-3 py-2 md:px-5 md:py-2.5 rounded-md font-bold flex items-center gap-1.5 md:gap-2.5 transition-all shadow-[0_1.6px_3.6px_0_rgba(0,0,0,0.13)] hover:shadow-[0_3.2px_7.2px_0_rgba(0,0,0,0.13)] hover:-translate-y-0.5 group/btn text-xs md:text-sm"
                         >
-                            <div className="p-1 bg-[#001433] rounded-full text-white group-hover/btn:scale-110 transition-transform">
+                            <div className="p-1 bg-brand rounded-full text-white group-hover/btn:scale-110 transition-transform">
                                 <Plus className="w-3 h-3" />
                             </div>
                             Rozpocznij nową analizę
@@ -136,7 +136,7 @@ export const StepDashboard = ({ onNavigate, onImport, onHistory, onConfig }: Pro
                 </div>
 
                 {/* B. ACTIVE SESSION STATUS (1/3 width) */}
-                <div className={`col-span-1 bg-white rounded-md px-3 py-2.5 md:px-5 md:py-4 border border-[#edebe9] shadow-[0_1.6px_3.6px_0_rgba(0,0,0,0.13),0_0.3px_0.9px_0_rgba(0,0,0,0.11)] flex flex-col justify-between transition-all 
+                <div className={`col-span-1 bg-white rounded-md px-3 py-2.5 md:px-5 md:py-4 border border-[#edebe9] ${shadow.elevation4} flex flex-col justify-between transition-all 
                     ${isSessionSaved ? 'ring-2 ring-blue-500/20' : hasActiveSession ? 'ring-2 ring-emerald-500/20' : ''}`}
                 >
                     <div>
@@ -238,7 +238,7 @@ export const StepDashboard = ({ onNavigate, onImport, onHistory, onConfig }: Pro
                     hoverBorderClass="hover:border-purple-400"
                 />
 
-                <div className="bg-gradient-to-br from-indigo-500 to-blue-600 p-2 md:p-4 rounded-md text-white shadow-[0_1.6px_3.6px_0_rgba(0,0,0,0.13)] flex flex-col justify-between">
+                <div className={`bg-gradient-to-br from-indigo-500 to-blue-600 p-2 md:p-4 rounded-md text-white ${shadow.elevation4} flex flex-col justify-between`}>
                     <div className="text-[9px] md:text-[10px] font-bold uppercase opacity-70">Rok Podatkowy</div>
                     <div className="text-xl md:text-2xl font-bold">2026</div>
                     <div className="hidden md:block text-[10px] opacity-80">Parametry zwaloryzowane</div>
@@ -246,7 +246,7 @@ export const StepDashboard = ({ onNavigate, onImport, onHistory, onConfig }: Pro
             </div>
 
             {/* 3. RECENT ACTIVITY */}
-            <div className="bg-white rounded-md border border-[#edebe9] shadow-[0_1.6px_3.6px_0_rgba(0,0,0,0.13),0_0.3px_0.9px_0_rgba(0,0,0,0.11)] flex flex-col flex-1 min-h-0 overflow-hidden">
+            <div className={`bg-white rounded-md border border-[#edebe9] ${shadow.elevation4} flex flex-col flex-1 min-h-0 overflow-hidden`}>
                 <div className="flex items-center gap-2.5 px-5 py-3.5 border-b border-[#edebe9] flex-shrink-0">
                     <Clock className="text-[#a19f9d] w-4 h-4" />
                     <h3 className="text-sm font-bold text-[#201f1e]">Ostatnia Aktywność</h3>

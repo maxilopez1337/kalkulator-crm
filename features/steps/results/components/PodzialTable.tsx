@@ -15,16 +15,10 @@ const ALL_CLOSED: ExpState = { swiadczenie: false, wyplata: false, zusPrac: fals
 const ALL_OPEN: ExpState   = { swiadczenie: true,  wyplata: true,  zusPrac: true,  zdrowotna: true,  pit: true,  zusFirma: true  };
 
 export const PodzialTable = ({ data }: { data: WynikPracownika[] }) => {
-    if (!data || data.length === 0) return null;
-
     const [exp, setExp] = useState<ExpState>(ALL_CLOSED);
     const [compact, setCompact] = useState(false);
 
-    const tog = (k: GroupKey) => setExp(p => ({ ...p, [k]: !p[k] }));
-    const allOpen = Object.values(exp).every(Boolean);
-
-    const qualifiedData = useMemo(() => data.filter(w => w.pracownik.trybSkladek !== 'STUDENT_UZ'), [data]);
-    const excludedCount = data.length - qualifiedData.length;
+    const qualifiedData = useMemo(() => (data ?? []).filter(w => w.pracownik.trybSkladek !== 'STUDENT_UZ'), [data]);
 
     const total = useMemo(() => {
         const sum = (selector: (w: WynikPracownika) => number) =>
@@ -62,6 +56,12 @@ export const PodzialTable = ({ data }: { data: WynikPracownika[] }) => {
             sumaSkladek:         sum(w => w.podzial.zasadnicza.zusPracodawca.suma + w.podzial.zasadnicza.zusPracownik.suma + w.podzial.zasadnicza.zdrowotna),
         };
     }, [qualifiedData]);
+
+    if (!data || data.length === 0) return null;
+
+    const tog = (k: GroupKey) => setExp(p => ({ ...p, [k]: !p[k] }));
+    const allOpen = Object.values(exp).every(Boolean);
+    const excludedCount = data.length - qualifiedData.length;
 
     const rowPy = compact ? '!py-0.5' : '!py-2';
     const dh = `text-[10px] font-semibold text-[#a19f9d] uppercase tracking-tight ${rowPy} px-2 text-right`;

@@ -16,15 +16,12 @@ const ALL_CLOSED: ExpState = { zusPrac: false, zdrowotna: false, pit: false, zus
 const ALL_OPEN: ExpState   = { zusPrac: true,  zdrowotna: true,  pit: true,  zusFirma: true  };
 
 export const StandardTable = ({ data }: { data: WynikPracownika[] }) => {
-    if (!data || data.length === 0) return null;
-
     const [exp, setExp] = useState<ExpState>(ALL_CLOSED);
     const [compact, setCompact] = useState(false);
 
-    const tog = (k: GroupKey) => setExp(p => ({ ...p, [k]: !p[k] }));
-    const allOpen = Object.values(exp).every(Boolean);
-
-    const total = useMemo(() => ({
+    const total = useMemo(() => {
+        if (!data || data.length === 0) return null;
+        return {
         netto: data.reduce((acc, w) => acc + round(w.standard.netto), 0),
         brutto: data.reduce((acc, w) => acc + round(w.standard.brutto), 0),
         koszt: data.reduce((acc, w) => acc + round(w.standard.kosztPracodawcy), 0),
@@ -44,7 +41,13 @@ export const StandardTable = ({ data }: { data: WynikPracownika[] }) => {
         fgsp: data.reduce((acc, w) => acc + round(w.standard.zusPracodawca.fgsp), 0),
         kup: data.reduce((acc, w) => acc + round(w.standard.kup), 0),
         podstawaPit: data.reduce((acc, w) => acc + round(w.standard.podstawaPit), 0),
-    }), [data]);
+        };
+    }, [data]);
+
+    if (!total) return null;
+
+    const tog = (k: GroupKey) => setExp(p => ({ ...p, [k]: !p[k] }));
+    const allOpen = Object.values(exp).every(Boolean);
 
     // ── Style helpers ──────────────────────────────────────────────────
     const rowPy = compact ? '!py-0.5' : '!py-2';

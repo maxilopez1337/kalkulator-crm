@@ -1,12 +1,11 @@
 
 import React, { useMemo, useEffect } from 'react';
-import { TrendingUp, Info, PieChart, Users, Wallet } from '../../../shared/icons/Icons';
-import { Card } from '../../../shared/ui/Card';
+import { TrendingUp, Info, PieChart, Wallet } from '../../../shared/icons/Icons';
 import { Alert } from '../../../shared/ui/Alert';
 import { PageHeader } from '../../../shared/ui/PageHeader';
 import { formatPLN } from '../../../shared/utils/formatters';
 import { useCalculation } from '../../../store/AppContext';
-import { animations } from '../../../shared/config/theme';
+import { animations, shadow } from '../../../shared/config/theme';
 import { CostBridgeChart } from './components/CostBridgeChart';
 import { ComparisonCards } from './components/ComparisonCards';
 import { TopSaversRanking } from './components/TopSaversRanking';
@@ -16,7 +15,7 @@ export const StepPorownanie = () => {
 
   // Pobieramy stan z kontekstu globalnego (zamiast lokalnego useState)
   // Dzięki temu wartości inputów nie resetują się przy zmianie tabów.
-  const { activeCard, customStandardRate, customPrimeRate } = comparisonState;
+  const { activeCard, customStandardRate, customPrimeRate, isLegalizacja } = comparisonState;
 
   // --- HANDLERS ---
 
@@ -31,22 +30,25 @@ export const StepPorownanie = () => {
   };
 
   const handleChangeStandardRate = (val: number) => {
-      // Aktualizujemy stan w pamięci
       setComparisonState(prev => ({ ...prev, customStandardRate: val }));
-
-      // Jeśli ta karta jest aktywna, od razu przeliczamy wyniki (prowizjaProc)
       if (activeCard === 'STANDARD') {
           setProwizjaProc(val);
       }
   };
 
   const handleChangePrimeRate = (val: number) => {
-      // Aktualizujemy stan w pamięci
-      setComparisonState(prev => ({ ...prev, customPrimeRate: val }));
-
-      // Jeśli ta karta jest aktywna, od razu przeliczamy wyniki (prowizjaProc)
+      setComparisonState(prev => ({ ...prev, customPrimeRate: val, isLegalizacja: false }));
       if (activeCard === 'PRIME') {
           setProwizjaProc(val);
+      }
+  };
+
+  const handleToggleLegalizacja = () => {
+      const next = !isLegalizacja;
+      const newRate = next ? 15 : 22;
+      setComparisonState(prev => ({ ...prev, isLegalizacja: next, customPrimeRate: newRate }));
+      if (activeCard === 'PRIME') {
+          setProwizjaProc(newRate);
       }
   };
 
@@ -84,11 +86,10 @@ export const StepPorownanie = () => {
             // Logika podziału dla wyświetlania szczegółów w Dashboardzie (dla aktywnego scenariusza)
             const isStandard = activeCard === 'STANDARD';
 
-            const raiseRate = isStandard ? 0 : 4;
-            // Bonus 2% tylko dla modelu PLUS
-            const adminAmount = isStandard ? 0 : benefitNettoTotal * 0.02;
-            const raiseAmount = benefitNettoTotal * (raiseRate / 100);
-            const feeAmount = Math.max(0, totalCommissionAmount - raiseAmount - adminAmount);
+            // Bonus 2% tylko dla modelu Prime i tylko gdy NIE jest to Legalizacja gotówki
+            const adminAmount = (isStandard || isLegalizacja) ? 0 : benefitNettoTotal * 0.02;
+            const raiseAmount = 0;
+            const feeAmount = Math.max(0, totalCommissionAmount - adminAmount);
 
             return {
                     sumaKosztStandard,
@@ -123,10 +124,10 @@ export const StepPorownanie = () => {
     .slice(0, 5);
 
   const isCustomStandard = customStandardRate !== 28;
-  const isCustomPrime = customPrimeRate !== 26;
+  const isCustomPrime = customPrimeRate !== 22;
 
   return (
-    <div className={`${animations.fadeIn} space-y-4 md:space-y-8`}>
+    <div className={`${animations.fadeIn} flex flex-col gap-4 md:gap-6`}>
 
       {/* 1. HEADER & CONTEXT */}
       <PageHeader
@@ -151,21 +152,23 @@ export const StepPorownanie = () => {
           raiseAmountDisplay={raiseAmountDisplay}
           isCustomStandard={isCustomStandard}
           isCustomPrime={isCustomPrime}
+          isLegalizacja={isLegalizacja}
           onSelectStandard={handleSelectStandard}
           onSelectPrime={handleSelectPrime}
           onChangeStandardRate={handleChangeStandardRate}
           onChangePrimeRate={handleChangePrimeRate}
+          onToggleLegalizacja={handleToggleLegalizacja}
       />
 
       {/* 3. KPI DASHBOARD */}
-      <div className="bg-white rounded-md border border-[#edebe9] shadow-[0_1.6px_3.6px_0_rgba(0,0,0,0.13),0_0.3px_0.9px_0_rgba(0,0,0,0.11)] overflow-hidden">
-          <div className="px-5 py-3 flex items-center justify-between border-b border-white/10 bg-[#001433] rounded-t-md">
+      <div className={`bg-white rounded-md border border-[#edebe9] ${shadow.elevation4} overflow-hidden`}>
+          <div className="px-5 py-3 flex items-center justify-between border-b border-white/10 bg-brand rounded-t-md">
               <div className="flex items-center gap-2.5">
                   <PieChart className="w-4 h-4 text-[#a19f9d] shrink-0" />
                   <span className="text-[11px] font-black uppercase tracking-widest text-white">Symulacja Wyniku Finansowego</span>
               </div>
               <span className={`text-[10px] font-black uppercase tracking-widest px-2 py-0.5 rounded ${activeCard === 'PRIME' ? 'text-amber-400 bg-amber-900/60' : 'text-blue-300 bg-blue-900/60'}`}>
-                  {activeCard === 'PRIME' ? 'Eliton Prime™ PLUS' : 'Eliton Prime™'}
+                  {activeCard === 'PRIME' ? 'Eliton Prime™' : 'Eliton Prime™'}
               </span>
           </div>
           <div className="p-6 relative">
@@ -192,19 +195,8 @@ export const StepPorownanie = () => {
                           <span className="font-bold text-[#323130]">{formatPLN(stats.feeAmount)}</span>
                       </div>
 
-                      {/* WARUNKOWE WYŚWIETLANIE PODWYŻEK (TYLKO DLA PRIME) */}
-                      {stats.raiseAmount > 0 && (
-                          <div className={`flex justify-between items-center text-sm p-2 rounded -mx-2 border bg-amber-50 border-amber-100`}>
-                              <span className={`flex items-center gap-2 font-bold text-amber-800`}>
-                                  <span className={`w-2 h-2 rounded-full bg-amber-500`}></span>
-                                  +4% świadczeń rzeczowych EBS finansowane przez Stratton Prime
-                              </span>
-                              <span className={`font-bold text-amber-700`}>{formatPLN(stats.raiseAmount)}</span>
-                          </div>
-                      )}
-
-                                            {/* BONUS DLA STANDARD I PRIME - pod Success Fee / podwyżkami */}
-                                            {activeCard === 'PRIME' && (
+                      {/* BONUS DLA STANDARD I PRIME - pod Success Fee / podwyżkami */}
+                                            {activeCard === 'PRIME' && !isLegalizacja && (
                                                 <div className="flex justify-between items-center text-sm">
                                                     <span className="text-[#605e5c] flex items-center gap-2">
                                                         <span className="w-2 h-2 rounded-full bg-blue-400"></span>
@@ -224,7 +216,7 @@ export const StepPorownanie = () => {
               </div>
 
               {/* RIGHT: SAVINGS HERO */}
-              <div className={`lg:col-span-2 rounded-md p-8 border flex flex-col items-center justify-center text-center relative overflow-hidden shadow-[0_1.6px_3.6px_0_rgba(0,0,0,0.13),0_0.3px_0.9px_0_rgba(0,0,0,0.11)] transition-all ${animations.slow}
+              <div className={`lg:col-span-2 rounded-md p-8 border flex flex-col items-center justify-center text-center relative overflow-hidden ${shadow.elevation4} transition-all ${animations.slow}
                   ${activeCard === 'PRIME'
                       ? 'bg-gradient-to-br from-amber-50 to-orange-50 border-amber-100'
                       : 'bg-white border-[#edebe9]'
@@ -248,12 +240,7 @@ export const StepPorownanie = () => {
                       {formatPLN(stats.oszczednoscRoczna)} <span className="text-sm opacity-80">rocznie</span>
                   </span>
 
-                  {activeCard === 'PRIME' && (
-                      <div className="mt-6 px-5 py-3 bg-white rounded-sm text-amber-800 text-xs font-bold border border-amber-100 shadow-[0_1.6px_3.6px_0_rgba(0,0,0,0.13),0_0.3px_0.9px_0_rgba(0,0,0,0.11)] flex items-center gap-2 animate-in slide-in-from-bottom-2">
-                          <div className="p-1 bg-amber-100 rounded-full"><Users className="w-3 h-3 text-amber-600" /></div>
-                          <span>Dodatkowo +{formatPLN(stats.raiseAmount)} miesięcznie trafia do pracowników!</span>
-                      </div>
-                  )}
+
               </div>
           </div>
           </div>{/* /p-6 */}

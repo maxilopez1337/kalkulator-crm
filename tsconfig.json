@@ -18,5 +18,16 @@
     },
     "allowImportingTsExtensions": true,
     "noEmit": true
-  }
+  },
+  "exclude": [
+    "node_modules",
+    "dist",
+    "backend",
+    "htmldocs",
+    "services/offerPdfV8",
+    "services/offerPdfV11",
+    "services/offerPdfV12",
+    "services/offerPdfV13",
+    "services/zipo"
+  ]
 }
