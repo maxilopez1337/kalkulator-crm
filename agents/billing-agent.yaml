@@ -1,0 +1,15 @@
+# billing-agent configuration
+type: billing-agent
+version: "1.0.0"
+capabilities:
+  - commission-calculation
+  - document-generation
+  - nota-ksiegowa
+  - invoice-generation
+requiresApproval:
+  - invoice
+  - contract
+  - nota
+defaultComplexity: 0.8
+model: claude-opus-4-7
+createdAt: "2026-06-02T00:00:00.000Z"

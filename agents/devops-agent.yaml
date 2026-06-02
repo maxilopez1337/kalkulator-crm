@@ -1,0 +1,14 @@
+# devops-agent configuration
+type: devops-agent
+version: "1.0.0"
+capabilities:
+  - deployment
+  - ci-cd
+  - infrastructure
+  - monitoring
+requiresApproval:
+  - deploy
+  - infrastructure
+defaultComplexity: 0.5
+model: claude-sonnet-4-6
+createdAt: "2026-06-02T00:00:00.000Z"
