@@ -42,6 +42,7 @@ htmldocs/
 # Agent and automation runtime directories
 agents/
 !backend/src/agents/
+!backend/tests/unit/agents/
 data/
 .claude/
 .claude-flow/
